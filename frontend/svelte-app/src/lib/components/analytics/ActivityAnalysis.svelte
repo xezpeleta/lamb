@@ -77,7 +77,7 @@
                 <button
                     type="button"
                     aria-current={selected?.id === report.id ? 'true' : undefined}
-                    class="flex w-full cursor-pointer flex-col gap-0.5 border-b border-line px-4 py-2.5 text-left break-words last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent {selected?.id === report.id ? 'bg-accent-soft' : 'hover:bg-canvas'}"
+                    class="flex w-full cursor-pointer flex-col gap-0.5 border-b border-line px-4 py-2.5 text-left break-words last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent {selected?.id === report.id ? 'bg-sunken' : 'hover:bg-canvas'}"
                     onclick={() => select(report.id)}
                 >
                     <strong class="text-sm font-semibold text-ink">{report.title}</strong>
@@ -143,7 +143,7 @@
                             <Button size="sm" class="self-end" onclick={() => { evidence = null; ++evidenceRequest; }}>{labels.close}</Button>
                             {#each evidence.messages as message}
                                 <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
-                                    <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 {message.role === 'user' ? 'bg-accent text-accent-ink' : 'bg-sunken text-ink'}">
+                                    <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 {message.role === 'user' ? 'bg-primary text-primary-ink' : 'bg-sunken text-ink'}">
                                         <strong class="block text-xs font-semibold opacity-75">{message.role}</strong>
                                         <div class="prose prose-sm max-w-none {message.role === 'user' ? 'prose-invert' : ''}">{@html render(message.content)}</div>
                                     </div>

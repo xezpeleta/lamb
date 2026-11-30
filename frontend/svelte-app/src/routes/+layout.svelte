@@ -6,7 +6,6 @@
 	import { base } from '$app/paths';
 	import Nav from '$lib/components/Nav.svelte';
 	import { navReset } from '$lib/stores/navReset';
-	import Footer from '$lib/components/Footer.svelte';
 	import AacSidebar from '$lib/components/aac/AacSidebar.svelte';
 	import { sidebarOpen, sidebarWidth, sidebarMobile, frontendDestination } from '$lib/stores/aacStore.svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -120,13 +119,14 @@
 
 <div class="min-h-screen bg-canvas text-ink flex flex-col">
 	<div class="lamb-workspace" class:has-sidebar={$user.isLoggedIn && !navCompact} class:agent-open={$sidebarOpen && !!$user.token} style:--aac-width={$sidebarWidth + "px"} inert={$sidebarOpen && $sidebarMobile && !!$user.token}>
-	<Nav compact={navCompact} />
+	<!-- Signed out there is only the sign-in page, which fills the window by itself -->
+	{#if $user.isLoggedIn}<Nav compact={navCompact} />{/if}
 	{#if acting && sessionReady && $user.token}<TakeoverBar />{/if}
 	{#if sessionReady && $user.token}<ActivityReturnBar />{/if}
 	{#if !acting && sessionReady && $user.token}<TakeoverNotices />{/if}
 
 
-	<main oninputcapture={markWorkspaceDirty} onchangecapture={markWorkspaceDirty} class="w-full mx-auto py-6 px-4 sm:px-6 lg:px-8 flex-grow" class:aac-workspace={$sidebarOpen && !!$user.token}>
+	<main oninputcapture={markWorkspaceDirty} onchangecapture={markWorkspaceDirty} class="w-full mx-auto flex-grow {$user.isLoggedIn ? 'py-6 px-4 sm:px-6 lg:px-8' : ''}" class:aac-workspace={$sidebarOpen && !!$user.token}>
 		{#if sessionError}
 			<div class="max-w-md mx-auto mt-12 bg-danger-soft border border-danger/30 rounded-lg p-6 text-center">
 				<h2 class="text-lg font-semibold text-danger">Unable to start session</h2>
@@ -141,8 +141,6 @@
 		{/if}
 	</main>
 
-	<!-- Signed in, the sidebar carries the version and the project link -->
-	{#if !$user.isLoggedIn}<Footer />{/if}
 	</div>
 	{#if sessionReady && $user.token}<AacSidebar hideFloatingLauncher={$page.url.pathname === `${base}/moodle` && ($page.url.searchParams.get('tab') === 'charts' || !!$page.url.searchParams.get('chart'))} />{/if}
 </div>

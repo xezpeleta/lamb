@@ -546,7 +546,7 @@
                     <p class="text-sm text-danger" role="alert">{kbEmbeddingsConfigError}</p>
                 {/if}
                 {#if applyToAllKbResult}
-                    <p class="text-sm text-accent" role="status">{applyToAllKbResult}</p>
+                    <p class="text-sm text-success" role="status">{applyToAllKbResult}</p>
                 {/if}
 
                 <Field id="kb-embedding-model" label="Embedding Model (Optional)" help="Default embedding model for new collections (leave empty for KB server default)">

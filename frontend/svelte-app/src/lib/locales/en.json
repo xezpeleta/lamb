@@ -41,6 +41,12 @@
     "tagline": "Learning Assistants Manager and Builder"
   },
   "auth": {
+    "signupSubtitle": "Create your account with the key your organization gave you.",
+    "loginSubtitle": "Sign in to your workspace.",
+    "heroPoint3": "Open source and privacy-first: your institution keeps its data.",
+    "heroPoint2": "Publish it to Moodle or any LMS that speaks LTI.",
+    "heroPoint1": "Build an assistant without code: write its instructions, choose a model, add your course material.",
+    "heroTitle": "AI learning assistants, built by teachers.",
     "login": "Login",
     "signup": "Sign Up",
     "email": "Email",

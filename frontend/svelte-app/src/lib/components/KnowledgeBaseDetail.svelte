@@ -1693,7 +1693,7 @@
                                         <span class="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
                                             {formatMilliseconds(call.duration_ms)}
                                             {#if call.tokens_used}<span class="text-muted">({call.tokens_used} tokens)</span>{/if}
-                                            <Icon name={call.success ? 'check' : 'close'} size={12} class={call.success ? 'text-accent' : 'text-danger'} />
+                                            <Icon name={call.success ? 'check' : 'close'} size={12} class={call.success ? 'text-success' : 'text-danger'} />
                                         </span>
                                     </li>
                                 {/each}

@@ -148,7 +148,7 @@
               <button
                 type="button"
                 onclick={() => handlePageChange(page)}
-                class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 tabular-nums {page === currentPage ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-sunken hover:text-ink'}"
+                class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 tabular-nums {page === currentPage ? 'bg-sunken font-semibold text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}"
                 aria-label={$locale ? $_('pagination.pageN', { default: 'Page {page}', values: { page } }) : `Page ${page}`}
                 aria-current={page === currentPage ? 'page' : undefined}
               >

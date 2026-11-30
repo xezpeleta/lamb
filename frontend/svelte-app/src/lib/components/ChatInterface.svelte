@@ -620,7 +620,7 @@
                     <div class="px-1 pt-2 pb-1 text-xs font-medium text-muted">{dateGroup}</div>
                     <ul>
                         {#each chats as chat (chat.id)}
-                            <li class="flex items-center rounded-md {currentChatId === chat.id ? 'bg-accent-soft text-accent' : 'text-ink hover:bg-sunken'}">
+                            <li class="flex items-center rounded-md {currentChatId === chat.id ? 'bg-sunken font-semibold text-ink' : 'text-ink hover:bg-sunken'}">
                                 <button
                                     type="button"
                                     class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-accent {currentChatId === chat.id ? 'font-semibold' : ''}"
@@ -687,7 +687,7 @@
             {:else}
                 {#each messages as message (message.id)}
                     <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
-                        <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 text-sm break-words lg:max-w-2xl {message.role === 'user' ? 'bg-accent text-accent-ink' : 'bg-sunken text-ink'}">
+                        <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 text-sm break-words lg:max-w-2xl {message.role === 'user' ? 'bg-primary text-primary-ink' : 'bg-sunken text-ink'}">
                             {#if message.role === 'assistant' && isStreaming && message.id === messages[messages.length - 1].id}
                                 <span class="whitespace-pre-wrap {message.content ? '' : 'text-muted'}">{message.content || 'Thinking...'}</span>
                             {:else if message.images && message.images.length > 0}

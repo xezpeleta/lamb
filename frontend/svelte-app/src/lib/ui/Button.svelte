@@ -16,7 +16,7 @@
 	let { variant = 'secondary', size = 'md', iconOnly = false, href = undefined, class: className = '', children, ...rest } = $props();
 
 	const variants = {
-		primary: 'bg-accent text-accent-ink border-accent hover:bg-accent-hover hover:border-accent-hover',
+		primary: 'bg-primary text-primary-ink border-primary hover:bg-primary-hover hover:border-primary-hover',
 		secondary: 'bg-surface text-ink border-line hover:border-muted',
 		ghost: 'bg-transparent text-ink border-transparent hover:bg-sunken',
 		ai: 'bg-ai-soft text-ai border-ai-soft hover:border-ai',

@@ -41,6 +41,12 @@
     "tagline": "Ikaskuntza Laguntzaile Kudeatzailea eta Eraikitzailea"
   },
   "auth": {
+    "signupSubtitle": "Sortu zure kontua erakundeak eman dizun gakoarekin.",
+    "loginSubtitle": "Sartu zure lan-eremura.",
+    "heroPoint3": "Kode irekia eta pribatutasuna lehenik: zure erakundeak gordetzen ditu bere datuak.",
+    "heroPoint2": "Argitaratu Moodlen edo LTI onartzen duen edozein LMStan.",
+    "heroPoint1": "Sortu laguntzaile bat koderik gabe: idatzi argibideak, aukeratu eredua eta gehitu zure ikastaroko materiala.",
+    "heroTitle": "IA bidezko ikaskuntza-laguntzaileak, irakasleek sortuak.",
     "login": "Saioa Hasi",
     "signup": "Erregistratu",
     "email": "Posta Elektronikoa",

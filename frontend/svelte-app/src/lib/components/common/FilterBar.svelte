@@ -93,7 +93,7 @@
       <button type="button" onclick={toggleExpanded} aria-expanded={isExpanded} class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent">
         <Icon name={isExpanded ? 'chevronUp' : 'chevronDown'} size={16} />
         <span>Filters</span>
-        {#if filterCount > 0}<span class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{filterCount}</span>{/if}
+        {#if filterCount > 0}<span class="rounded-full bg-sunken px-2 py-0.5 text-xs font-semibold text-ink">{filterCount}</span>{/if}
       </button>
       {#if hasFilters}
         <button type="button" onclick={handleClearFilters} class="cursor-pointer rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">Clear</button>
@@ -157,9 +157,9 @@
       {/if}
 
       {#if hasFilters}
-        <button type="button" onclick={handleClearFilters} class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent">
+        <button type="button" onclick={handleClearFilters} class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-accent hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent">
           Clear Filters
-          <span class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{filterCount}</span>
+          <span class="rounded-full bg-sunken px-2 py-0.5 text-xs font-semibold text-ink">{filterCount}</span>
         </button>
       {/if}
     </div>

@@ -160,7 +160,7 @@
 
     <div class="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <Button variant="primary" onclick={save} disabled={saving || (!!settings.provider && !settings.model) || (!!settings.utility_provider && !settings.utility_model)}>{saving?$_('aacSettings.saving'):$_('aacSettings.saveSettings')}</Button>
-        {#if saved}<span role="status" class="text-sm font-medium text-accent">{$_('aacSettings.settingsSaved')}</span>{/if}
+        {#if saved}<span role="status" class="text-sm font-medium text-success">{$_('aacSettings.settingsSaved')}</span>{/if}
     </div>
     {/if}
     </div>

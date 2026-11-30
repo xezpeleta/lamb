@@ -74,7 +74,7 @@
       {#each languages as lang, index (lang)}
         <button
           onclick={() => changeLanguage(lang)}
-          class="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-sm {currentLang === lang ? 'bg-accent-soft font-semibold text-accent' : 'text-ink hover:bg-sunken'}"
+          class="block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-sm {currentLang === lang ? 'bg-sunken font-semibold text-ink' : 'text-ink hover:bg-sunken'}"
           role="menuitem" tabindex="-1" id="language-menu-item-{index}"
         >
           {lang.toUpperCase()}

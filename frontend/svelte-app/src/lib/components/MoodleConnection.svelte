@@ -209,7 +209,7 @@
                     <span class="max-w-prose text-xs text-muted" id="moodle-advanced-help">{text.advancedHelp}</span>
                 </span>
             </label>
-            {#if preferenceNotice}<p role="status" class="text-sm text-accent">{preferenceNotice}</p>{/if}
+            {#if preferenceNotice}<p role="status" class="text-sm text-success">{preferenceNotice}</p>{/if}
             {#if preferenceError}<p role="alert" class="text-sm text-danger">{preferenceError}</p>{/if}
         </section>
     {:else if !error}<p role="status" class="flex items-center justify-center gap-2 py-6 text-sm text-muted"><Spinner />{text.loading}</p>{/if}

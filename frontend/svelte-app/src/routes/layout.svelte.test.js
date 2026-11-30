@@ -11,7 +11,6 @@ vi.mock('$app/stores', async () => {
 });
 // The parts of the page this test is not about.
 vi.mock('$lib/components/Nav.svelte', () => ({ default: () => {} }));
-vi.mock('$lib/components/Footer.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/components/aac/AacSidebar.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/components/TakeoverBar.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/components/TakeoverNotices.svelte', () => ({ default: () => {} }));

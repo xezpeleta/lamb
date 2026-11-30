@@ -69,7 +69,7 @@
 	{:else}
 		<div class="max-h-48 overflow-y-auto rounded-lg border border-line">
 			{#each userFiles as file (file.path)}
-				<label class="flex cursor-pointer items-center gap-2.5 border-b border-line px-3 py-2 last:border-b-0 {selectedFilePath === file.path ? 'bg-accent-soft' : 'hover:bg-canvas'}">
+				<label class="flex cursor-pointer items-center gap-2.5 border-b border-line px-3 py-2 last:border-b-0 {selectedFilePath === file.path ? 'bg-sunken' : 'hover:bg-canvas'}">
 					<input type="radio" name="file-selector" value={file.path} bind:group={selectedFilePath} class="border-line text-accent focus:ring-accent" />
 					<span class="min-w-0 flex-1 truncate text-sm text-ink">{file.name}</span>
 				</label>

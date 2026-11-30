@@ -7,7 +7,7 @@
 
 	const tones = {
 		neutral: 'bg-sunken text-muted',
-		success: 'bg-accent-soft text-accent',
+		success: 'bg-success-soft text-success',
 		warn: 'bg-warn-soft text-warn',
 		danger: 'bg-danger-soft text-danger',
 		ai: 'bg-ai-soft text-ai'

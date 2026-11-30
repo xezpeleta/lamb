@@ -333,7 +333,7 @@
                                     {:else if chatDetail?.messages && chatDetail.messages.length > 0}
                                         {#each chatDetail.messages as message}
                                             <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
-                                                <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 {message.role === 'user' ? 'bg-accent text-accent-ink' : 'border border-line bg-surface text-ink'}">
+                                                <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 {message.role === 'user' ? 'bg-primary text-primary-ink' : 'border border-line bg-surface text-ink'}">
                                                     <div class="mb-0.5 text-xs opacity-75">
                                                         {message.role === 'user' ? 'User' : 'Assistant'}{#if message.timestamp}<span class="tabular-nums"> · {formatDate(message.timestamp)}</span>{/if}
                                                     </div>

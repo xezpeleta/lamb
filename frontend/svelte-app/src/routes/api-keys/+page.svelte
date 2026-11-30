@@ -59,8 +59,8 @@
         <div data-api-keys-disabled><Alert tone="warn">{text.disabled}</Alert></div>
     {:else}
         {#if created}
-            <section class="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent-soft px-5 py-4" aria-live="polite" data-new-key>
-                <p class="text-sm font-semibold text-accent">{text.created}</p>
+            <section class="flex flex-col gap-3 rounded-xl border border-success/30 bg-success-soft px-5 py-4" aria-live="polite" data-new-key>
+                <p class="text-sm font-semibold text-success">{text.created}</p>
                 <div data-new-key-value={created.api_key}><CopyField label={text.prefix} value={created.api_key} /></div>
                 <div><Button size="sm" onclick={() => { created = null; }}>{text.done}</Button></div>
             </section>

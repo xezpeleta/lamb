@@ -29,7 +29,7 @@
             <p class="text-xs text-muted">{text.adminHint}</p>
             <div class="flex flex-wrap items-center gap-3">
                 <Button onclick={save} disabled={!loaded || saving}>{text.save}</Button>
-                {#if saved}<span class="text-sm text-accent" role="status">{text.saved}</span>{/if}
+                {#if saved}<span class="text-sm text-success" role="status">{text.saved}</span>{/if}
             </div>
         </div>
     </Card>

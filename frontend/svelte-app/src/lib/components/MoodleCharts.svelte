@@ -60,7 +60,7 @@
                     {#each group.items as chart}
                         <li><a href={`${base}/moodle?tab=charts&chart=${encodeURIComponent(chart.chart_id)}`}
                             aria-current={chartId === chart.chart_id ? 'page' : undefined} data-saved-chart={chart.chart_id}
-                            class="flex flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-accent {chartId === chart.chart_id ? 'bg-accent-soft text-accent' : 'text-ink hover:bg-sunken'}">
+                            class="flex flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-accent {chartId === chart.chart_id ? 'bg-sunken font-semibold text-ink' : 'text-ink hover:bg-sunken'}">
                             <span>{chart.title}</span><time class="text-xs font-normal text-muted" datetime={chart.as_of}>{date(chart)} · {chart.timezone}</time>
                         </a></li>
                     {/each}

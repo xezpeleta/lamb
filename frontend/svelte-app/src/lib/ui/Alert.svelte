@@ -8,7 +8,7 @@
 	const tones = {
 		danger: 'border-danger/30 bg-danger-soft text-danger',
 		warn: 'border-warn/30 bg-warn-soft text-warn',
-		success: 'border-accent/30 bg-accent-soft text-accent',
+		success: 'border-success/30 bg-success-soft text-success',
 		info: 'border-line bg-sunken text-ink'
 	};
 </script>

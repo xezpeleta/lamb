@@ -239,10 +239,10 @@ test.describe.serial("Login, Signup & Authentication", () => {
 
     // Should show success message (green banner)
     await expect(
-      page.locator(".bg-accent-soft").first()
+      page.locator(".bg-success-soft").first()
     ).toBeVisible({ timeout: 15_000 });
 
-    const successText = await page.locator(".bg-accent-soft").first().textContent();
+    const successText = await page.locator(".bg-success-soft").first().textContent();
     expect(successText?.toLowerCase()).toMatch(/success|created|account/);
 
     // After success, the UI auto-switches back to login form
@@ -374,10 +374,10 @@ test.describe.serial("Login, Signup & Authentication", () => {
 
     // Should show success message
     await expect(
-      page.locator(".bg-accent-soft").first()
+      page.locator(".bg-success-soft").first()
     ).toBeVisible({ timeout: 15_000 });
 
-    const successText = await page.locator(".bg-accent-soft").first().textContent();
+    const successText = await page.locator(".bg-success-soft").first().textContent();
     expect(successText?.toLowerCase()).toMatch(/success|created|account/);
 
     console.log(`[auth_test] Org signup successful: "${successText?.trim()}"`);

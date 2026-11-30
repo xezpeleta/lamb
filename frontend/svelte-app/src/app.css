@@ -4,32 +4,39 @@
 @plugin '@tailwindcss/typography';
 
 /*
- * LAMB design tokens. New code uses these names (bg-surface, text-muted, border-line, ...)
+ * LAMB design tokens. New code uses these names (bg-surface, text-muted, border-line, bg-primary, text-accent, ...)
  * and never a raw hex or a gray-* utility. Light values only for now: dark mode comes once
  * every screen is built from tokens.
  */
 @theme static {
   --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Neutrals, biased slightly toward the accent */
-  --color-canvas: #f4f6f4;
+  /* Neutrals: cool, close to pure grey */
+  --color-canvas: #f6f6f7;
   --color-surface: #ffffff;
-  --color-sunken: #ecefec;
-  --color-line: #dde2dd;
-  --color-ink: #18201d;
-  --color-muted: #5c6763;
+  --color-sunken: #ededf0;
+  --color-line: #e2e2e7;
+  --color-ink: #16171b;
+  --color-muted: #5e606a;
 
-  /* One accent: primary action, active navigation, links */
-  --color-accent: #0f6e5c;
-  --color-accent-hover: #0b5a4b;
+  /* The primary action of a view: near-black, like the text */
+  --color-primary: #16171b;
+  --color-primary-hover: #2e3038;
+  --color-primary-ink: #ffffff;
+
+  /* The one colour: links, focus, the selected tab, checked controls */
+  --color-accent: #6d4aff;
+  --color-accent-hover: #5636e0;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: #dff0ea;
+  --color-accent-soft: #eeeaff;
 
-  /* Reserved for LAMB LEGATUS and anything it generates */
-  --color-ai: #6b4ee6;
-  --color-ai-soft: #ece8fd;
+  /* LAMB LEGATUS and what it generates: the same violet as the accent */
+  --color-ai: #6d4aff;
+  --color-ai-soft: #eeeaff;
 
   /* Status only */
+  --color-success: #0e8a5f;
+  --color-success-soft: #ddf3e9;
   --color-warn: #b45309;
   --color-warn-soft: #fbebd3;
   --color-danger: #b42318;

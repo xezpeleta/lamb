@@ -104,7 +104,7 @@
       {#if jsonError}
         <p class="text-sm text-danger" role="alert">{jsonError}</p>
       {:else}
-        <p class="flex items-center gap-1.5 text-sm text-accent"><Icon name="check" size={15} />{t('rubrics.ai.jsonValid', 'JSON is valid')}</p>
+        <p class="flex items-center gap-1.5 text-sm text-success"><Icon name="check" size={15} />{t('rubrics.ai.jsonValid', 'JSON is valid')}</p>
       {/if}
       <Button size="sm" onclick={validateAndUpdateJson}>{t('rubrics.ai.validateJson', 'Validate JSON')}</Button>
     </div>

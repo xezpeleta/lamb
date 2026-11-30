@@ -335,7 +335,7 @@
                       onclick={() => switchOrganization(account)}
                       disabled={account.current || switchingTo !== null}
                       aria-current={account.current ? 'true' : undefined}
-                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm {account.current ? 'font-semibold text-accent' : switchingTo !== null ? 'text-muted' : 'cursor-pointer text-ink hover:bg-sunken'}"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm {account.current ? 'font-semibold text-ink' : switchingTo !== null ? 'text-muted' : 'cursor-pointer text-ink hover:bg-sunken'}"
                     >
                       <span class="w-4 flex-shrink-0 text-center" aria-hidden="true">{account.current ? '✓' : ''}</span>
                       <span class="min-w-0 flex-1 break-words">{account.organization_name || `#${account.organization_id}`}</span>
@@ -375,7 +375,7 @@
             aria-current={item.active ? 'page' : undefined}
             onclick={() => resetIfHere(item.href)}
             {...item.attrs}
-            class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent {item.active ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-sunken hover:text-ink'}"
+            class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent {item.active ? 'bg-sunken font-semibold text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}"
           >
             <Icon name={item.icon} />{item.label}
           </a>

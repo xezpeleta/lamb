@@ -65,57 +65,58 @@
   }
 </script>
 
-<div class="max-w-md mx-auto bg-surface border border-line rounded-xl overflow-hidden">
-  <div class="p-6">
-    <h1 class="text-2xl font-bold mb-6">{localeLoaded ? $_('auth.signupTitle') : 'Sign Up'}</h1>
-    <form onsubmit={submitSignup} class="space-y-4">
-      <div class="space-y-2">
-        <label for="name" class="block text-sm font-medium">{localeLoaded ? $_('auth.name') : 'Name'}</label>
+<div class="w-full">
+  <div>
+    <h1 class="text-3xl leading-tight font-bold text-ink">{localeLoaded ? $_('auth.signupTitle') : 'Sign Up'}</h1>
+    <p class="mt-2 mb-8 text-sm text-muted">{localeLoaded ? $_('auth.signupSubtitle', { default: 'Create your account with the key your organization gave you.' }) : 'Create your account with the key your organization gave you.'}</p>
+    <form onsubmit={submitSignup} class="space-y-5">
+      <div class="space-y-1.5">
+        <label for="name" class="block text-sm font-semibold text-ink">{localeLoaded ? $_('auth.name') : 'Name'}</label>
         <input 
           type="text" 
           id="name" 
           bind:value={name} 
           required
-          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
+          class="block h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
         />
       </div>
       
-      <div class="space-y-2">
-        <label for="signup-email" class="block text-sm font-medium">{localeLoaded ? $_('auth.email') : 'Email'}</label>
+      <div class="space-y-1.5">
+        <label for="signup-email" class="block text-sm font-semibold text-ink">{localeLoaded ? $_('auth.email') : 'Email'}</label>
         <input 
           type="email" 
           id="signup-email" 
           bind:value={email} 
           required
-          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
+          class="block h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
         />
       </div>
       
-      <div class="space-y-2">
-        <label for="signup-password" class="block text-sm font-medium">{localeLoaded ? $_('auth.password') : 'Password'}</label>
+      <div class="space-y-1.5">
+        <label for="signup-password" class="block text-sm font-semibold text-ink">{localeLoaded ? $_('auth.password') : 'Password'}</label>
         <input 
           type="password" 
           id="signup-password" 
           bind:value={password} 
           required
-          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
+          class="block h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
         />
       </div>
       
-      <div class="space-y-2">
-        <label for="secret" class="block text-sm font-medium">{localeLoaded ? $_('auth.secretKey') : 'Secret Key'}</label>
+      <div class="space-y-1.5">
+        <label for="secret" class="block text-sm font-semibold text-ink">{localeLoaded ? $_('auth.secretKey') : 'Secret Key'}</label>
         <input 
           type="text" 
           id="secret" 
           bind:value={secretKey} 
           required
-          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
+          class="block h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
         />
         <p class="text-xs text-muted mt-1">{localeLoaded ? $_('auth.secretKeyHint') : 'You need a secret key to register'}</p>
       </div>
       
       {#if message}
-        <div class={`p-3 rounded-md ${success ? 'bg-accent-soft text-accent' : 'bg-danger-soft text-danger'}`}>
+        <div class={`rounded-lg px-3 py-2.5 text-sm ${success ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
           {message}
         </div>
       {/if}
@@ -123,7 +124,7 @@
       <button 
         type="submit" 
         disabled={loading}
-        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg text-sm font-semibold text-accent-ink bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50"
+        class="flex h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-transparent bg-primary px-4 text-sm font-semibold text-primary-ink hover:bg-primary-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50"
       >
         {#if loading}
           <span>{localeLoaded ? $_('auth.loading') : 'Loading...'}</span>
@@ -132,13 +133,13 @@
         {/if}
       </button>
       
-      <div class="text-center mt-4">
+      <div class="pt-2 text-center">
         <p class="text-sm text-muted">
           {localeLoaded ? $_('auth.haveAccount') : 'Already have an account?'}
           <button 
             type="button" 
             onclick={showLogin} 
-            class="text-accent hover:text-accent-hover font-medium"
+            class="cursor-pointer font-semibold text-accent hover:text-accent-hover hover:underline"
           >
             {localeLoaded ? $_('auth.loginLink') : 'Log in'}
           </button>

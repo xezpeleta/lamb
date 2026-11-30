@@ -240,7 +240,7 @@
   let totalWeight = $derived(getTotalWeight());
 
   // A cell the teacher can click to edit: quiet until hovered
-  const editable = 'block w-full cursor-pointer rounded-md border border-transparent p-1 text-left whitespace-pre-line hover:border-line hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent';
+  const editable = 'block w-full cursor-pointer rounded-md border border-transparent p-1 text-left whitespace-pre-line hover:border-line hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent';
   const cellInput = 'block w-full rounded-md border border-accent bg-surface px-2 py-1 text-sm text-ink focus:border-accent focus:ring-1 focus:ring-accent';
 </script>
 
@@ -391,7 +391,7 @@
         <tfoot>
           <tr class="border-t border-line bg-canvas">
             <th scope="row" class="px-4 py-2.5 text-left text-sm font-semibold text-ink">Total</th>
-            <td class="px-4 py-2.5 text-sm font-semibold whitespace-nowrap tabular-nums {totalWeight === 100 ? 'text-accent' : totalWeight > 100 ? 'text-danger' : 'text-warn'}">
+            <td class="px-4 py-2.5 text-sm font-semibold whitespace-nowrap tabular-nums {totalWeight === 100 ? 'text-success' : totalWeight > 100 ? 'text-danger' : 'text-warn'}">
               <span class="inline-flex items-center gap-1.5">
                 {totalWeight.toFixed(1)}%
                 <Icon name={totalWeight === 100 ? 'check' : 'warning'} size={15} />

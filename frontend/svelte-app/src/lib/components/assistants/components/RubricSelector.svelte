@@ -60,7 +60,7 @@
 		{/if}
 		<ul class="max-h-80 overflow-y-auto rounded-lg border border-line">
 			{#each filteredRubrics as rubric (rubric.rubric_id)}
-				<li class="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 {selectedRubricId === rubric.rubric_id ? 'bg-accent-soft' : 'hover:bg-canvas'}">
+				<li class="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 {selectedRubricId === rubric.rubric_id ? 'bg-sunken' : 'hover:bg-canvas'}">
 					<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
 						<input type="radio" name="rubric-selector" value={rubric.rubric_id} bind:group={selectedRubricId} class="border-line text-accent focus:ring-accent" />
 						<span class="min-w-0 flex-1">
