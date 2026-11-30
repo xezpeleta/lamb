@@ -46,9 +46,10 @@
     }
 </script>
 
-<div class="grid grid-cols-1 items-start gap-5 md:grid-cols-[16rem_minmax(0,1fr)]" data-chart-workspace>
-    {#if error}<Alert tone="danger" class="md:col-span-2">{error}</Alert>{/if}
-    <aside class="flex min-w-0 flex-col gap-3 md:max-h-[75dvh] md:overflow-y-auto {chartId ? 'max-md:hidden' : ''}" aria-label={text.list}>
+<!-- List and chart side by side only from xl: below that the chart's exact-values table needs the whole width. -->
+<div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]" data-chart-workspace>
+    {#if error}<Alert tone="danger" class="xl:col-span-2">{error}</Alert>{/if}
+    <aside class="flex min-w-0 flex-col gap-3 xl:max-h-[75dvh] xl:overflow-y-auto {chartId ? 'max-xl:hidden' : ''}" aria-label={text.list}>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-bold text-ink">{text.list}</h2>
             <Button size="sm" variant="ghost" disabled={loading} onclick={() => load()}><Icon name="refresh" size={14} />{text.reload}</Button>
@@ -71,10 +72,10 @@
         {#if !loading && !error && !charts.length}<p class="px-2.5 text-sm text-muted">{text.empty}</p>{/if}
         {#if next !== null}<div><Button size="sm" disabled={loading} onclick={() => load(true)}>{text.more}</Button></div>{/if}
     </aside>
-    <section class="flex min-w-0 flex-col gap-3 {chartId ? '' : 'max-md:hidden'}" aria-label={text.charts}>
+    <section class="flex min-w-0 flex-col gap-3 {chartId ? '' : 'max-xl:hidden'}" aria-label={text.charts}>
         {#if chartId}
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <a class="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline md:hidden" href={`${base}/moodle?tab=charts`}><Icon name="arrowLeft" size={14} />{text.back}</a>
+                <a class="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline xl:hidden" href={`${base}/moodle?tab=charts`}><Icon name="arrowLeft" size={14} />{text.back}</a>
                 <Button variant="ai" class="ml-auto focus-visible:outline-ai!" data-ask-chart disabled={opening || $sidebarBusy} onclick={ask}><Icon name="spark" size={16} />{text.ask}</Button>
             </div>
             {#if $sidebarBusy}<p role="status" class="text-sm text-muted">{text.busy}</p>{/if}

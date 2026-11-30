@@ -82,11 +82,12 @@
     <!-- Keyboard focus lets users scroll the exact-values table with arrow keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="max-w-full overflow-x-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" tabindex="0" role="region" aria-label={text.table}>
-    <table class="w-full min-w-[600px] text-left text-sm">
+    <!-- On phones the list above already gives the counts, so the table keeps the deadline columns. -->
+    <table class="w-full text-left text-sm [overflow-wrap:normal]">
         <caption class="px-3 py-2 text-left text-sm font-semibold text-ink">{data.title} · {data.course_name}</caption>
-        <thead><tr>{#each [3, 1, 2, 4, 5] as index}<th scope="col" class="border-t border-line px-3 py-2 text-xs font-semibold whitespace-nowrap text-muted">{data.labels[index]}</th>{/each}</tr></thead>
+        <thead><tr>{#each [3, 1, 2, 4, 5] as index}<th scope="col" class="border-t border-line px-3 py-2 text-xs font-semibold text-muted {index === 1 || index === 2 ? 'max-sm:hidden' : ''}">{data.labels[index]}</th>{/each}</tr></thead>
         <tbody>{#each data.rows as row}
-            <tr class="border-t border-line"><th scope="row" class="px-3 py-2 font-medium text-ink">{row.name}</th><td class="px-3 py-2 tabular-nums">{row.submitted ?? '–'}</td><td class="px-3 py-2 tabular-nums">{row.outstanding ?? '–'}</td>
+            <tr class="border-t border-line"><th scope="row" class="px-3 py-2 font-medium text-ink">{row.name}</th><td class="px-3 py-2 tabular-nums max-sm:hidden">{row.submitted ?? '–'}</td><td class="px-3 py-2 tabular-nums max-sm:hidden">{row.outstanding ?? '–'}</td>
                 <td class="px-3 py-2 tabular-nums">{row.status !== 'ok' ? data.labels[10] : row.deadline ? dateLabel(row.deadline) : data.labels[9]}</td>
                 <td class="px-3 py-2">{row.status === 'ok' ? data.labels[statusIndex[row.deadline_status]] : data.labels[10] + ': ' + chartReason(row, data.language)}</td></tr>
         {/each}</tbody>

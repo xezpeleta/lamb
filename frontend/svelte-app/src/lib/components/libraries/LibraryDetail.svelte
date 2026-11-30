@@ -398,10 +398,10 @@
                         <thead>
                             <tr class="border-t border-line">
                                 <th scope="col" class={tableClass.th}>{$_('libraries.items.titleCol', { default: 'Title' })}</th>
-                                <th scope="col" class={tableClass.th}>{$_('libraries.items.source', { default: 'Source' })}</th>
-                                <th scope="col" class={tableClass.th}>{$_('libraries.items.size', { default: 'Size' })}</th>
+                                <th scope="col" class="{tableClass.th} hidden lg:table-cell">{$_('libraries.items.source', { default: 'Source' })}</th>
+                                <th scope="col" class="{tableClass.th} hidden lg:table-cell">{$_('libraries.items.size', { default: 'Size' })}</th>
                                 <th scope="col" class={tableClass.th}>{$_('libraries.items.status', { default: 'Status' })}</th>
-                                <th scope="col" class={tableClass.th}>{$_('libraries.items.created', { default: 'Created' })}</th>
+                                <th scope="col" class="{tableClass.th} hidden sm:table-cell">{$_('libraries.items.created', { default: 'Created' })}</th>
                                 {#if isOwner}
                                     <th scope="col" class="{tableClass.th} text-right">{$_('libraries.actions', { default: 'Actions' })}</th>
                                 {/if}
@@ -410,24 +410,26 @@
                         <tbody>
                             {#each items as item (item.id)}
                                 <tr class={tableClass.tr}>
-                                    <td class="{tableClass.td} max-w-xs">
-                                        <div class="truncate font-semibold" title={item.title}>{item.title}</div>
+                                    <td class={tableClass.td}>
+                                        <div class="line-clamp-2 font-semibold break-words" title={item.title}>{item.title}</div>
                                         {#if item.original_filename}
-                                            <div class="truncate text-xs text-muted" title={item.original_filename}>{item.original_filename}</div>
+                                            <div class="line-clamp-1 text-xs [overflow-wrap:anywhere] text-muted" title={item.original_filename}>{item.original_filename}</div>
                                         {/if}
+                                        <!-- Source, size and date have their own columns on wider screens. -->
+                                        <div class="text-xs text-muted tabular-nums lg:hidden">{item.source_type} · {formatSize(item.file_size)}<span class="sm:hidden">{' · '}{formatDate(item.created_at)}</span></div>
                                     </td>
-                                    <td class="{tableClass.td} whitespace-nowrap text-muted">{item.source_type}</td>
-                                    <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{formatSize(item.file_size)}</td>
+                                    <td class="{tableClass.td} hidden whitespace-nowrap text-muted lg:table-cell">{item.source_type}</td>
+                                    <td class="{tableClass.td} hidden whitespace-nowrap text-muted tabular-nums lg:table-cell">{formatSize(item.file_size)}</td>
                                     <td class={tableClass.td}>
                                         <Badge tone={statusTone(item.status)} dot={item.status !== 'processing'}>
                                             {#if item.status === 'processing'}<Spinner size={11} />{/if}{item.status}
                                         </Badge>
                                     </td>
-                                    <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{formatDate(item.created_at)}</td>
+                                    <td class="{tableClass.td} hidden whitespace-nowrap text-muted tabular-nums sm:table-cell">{formatDate(item.created_at)}</td>
                                     {#if isOwner}
                                         <td class="{tableClass.td} text-right">
-                                            <Button variant="ghost" size="sm" onclick={() => requestDeleteItem(item)}>
-                                                {$_('libraries.delete', { default: 'Delete' })}
+                                            <Button variant="ghost" size="sm" iconOnly title={$_('libraries.delete', { default: 'Delete' })} aria-label={$_('libraries.delete', { default: 'Delete' })} onclick={() => requestDeleteItem(item)}>
+                                                <Icon name="trash" size={15} />
                                             </Button>
                                         </td>
                                     {/if}

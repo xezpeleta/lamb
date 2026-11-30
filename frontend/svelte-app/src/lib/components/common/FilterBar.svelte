@@ -101,8 +101,9 @@
     </div>
   {/if}
 
-  <div class="{collapsible && !isExpanded ? 'hidden sm:flex' : 'flex'} flex-col gap-2 lg:flex-row lg:items-center">
-    <div class="relative min-w-0 flex-1">
+  <!-- The search takes the room left by the filters, and moves to a line of its own when that is too little -->
+  <div class="{collapsible && !isExpanded ? 'hidden sm:flex' : 'flex'} flex-wrap items-center gap-2">
+    <div class="relative min-w-0 flex-[1_1_16rem]">
       <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-muted"><Icon name="search" /></span>
       <input
         type="text"
@@ -124,7 +125,7 @@
         <select
           value={filterValues[filter.key] || ''}
           onchange={(e) => handleFilterChange(filter.key, e)}
-          class="h-9 min-w-[140px] rounded-lg border-line bg-surface py-0 pr-8 pl-2.5 text-sm text-ink focus:border-accent focus:ring-accent"
+          class="h-9 max-w-72 min-w-[140px] truncate rounded-lg border-line bg-surface py-0 pr-8 pl-2.5 text-sm text-ink focus:border-accent focus:ring-accent"
           aria-label={filter.label}
         >
           <option value="">{filter.label}: All</option>

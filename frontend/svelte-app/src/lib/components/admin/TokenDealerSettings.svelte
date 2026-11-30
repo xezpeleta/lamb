@@ -51,6 +51,9 @@
         } catch (e) { error = e.message; } finally { busy = false; }
     }
 </script>
+{#snippet activityLines(/** @type {any} */ t)}
+    {#each t.activities as a}<div>{a.name}{a.course ? ` · ${a.course}` : ''}: {a.students} students, {fmt(a.used)} used{a.refused ? `, ${a.refused} refused` : ''}{a.override !== 'auto' ? ` (${a.override})` : ''}</div>{/each}
+{/snippet}
 <section aria-label="Organization LLM access settings" data-testid="token-dealer-settings" class="flex flex-col gap-5">
     {#if error}<Alert tone="danger">{error}</Alert>{/if}
     {#if notice}<Alert tone="success">{notice}</Alert>{/if}
@@ -139,10 +142,23 @@
                 <h2 class="text-base font-bold text-ink">Use by teacher</h2>
                 {#if usage.teachers.length === 0}<p class="text-sm text-muted">No LLM access activities yet.</p>{:else}
                 <div class={tableClass.wrap}>
-                    <table class={tableClass.table}><thead><tr><th scope="col" class={tableClass.th}>Teacher</th><th scope="col" class="{tableClass.th} text-right">Allowance</th><th scope="col" class="{tableClass.th} text-right">Committed</th><th scope="col" class="{tableClass.th} text-right">Used</th><th scope="col" class={tableClass.th}>Activities</th></tr></thead>
+                    <table class={tableClass.table}>
+                        <thead><tr><th scope="col" class={tableClass.th}>Teacher</th><th scope="col" class="{tableClass.th} text-right whitespace-normal!">Used <span class="font-medium">/ Committed / Allowance</span></th><th scope="col" class="{tableClass.th} hidden sm:table-cell">Activities</th></tr></thead>
                         <tbody>{#each usage.teachers as t (t.email)}
-                            <tr class={tableClass.tr}><td class="{tableClass.td} align-top">{t.name}<br /><span class="text-xs text-muted">{t.email}</span></td><td class="{tableClass.td} text-right align-top tabular-nums">{fmt(t.allowance)}</td><td class="{tableClass.td} text-right align-top tabular-nums">{fmt(t.allocated)}</td><td class="{tableClass.td} text-right align-top tabular-nums">{fmt(t.used)}</td>
-                                <td class="{tableClass.td} align-top text-xs text-muted">{#each t.activities as a}<div>{a.name}{a.course ? ` · ${a.course}` : ''}: {a.students} students, {fmt(a.used)} used{a.refused ? `, ${a.refused} refused` : ''}{a.override !== 'auto' ? ` (${a.override})` : ''}</div>{/each}</td></tr>
+                            <tr class={tableClass.tr}>
+                                <td class="{tableClass.td} align-top">
+                                    <div class="break-words">{t.name}</div>
+                                    <div class="text-xs [overflow-wrap:anywhere] text-muted">{t.email}</div>
+                                    <!-- The activities have their own column on wider screens. -->
+                                    <div class="mt-1 text-xs [overflow-wrap:anywhere] text-muted sm:hidden">{@render activityLines(t)}</div>
+                                </td>
+                                <td class="{tableClass.td} text-right align-top whitespace-nowrap tabular-nums">
+                                    <div>{fmt(t.used)}</div>
+                                    <div class="text-xs text-muted">Committed {fmt(t.allocated)}</div>
+                                    <div class="text-xs text-muted">Allowance {fmt(t.allowance)}</div>
+                                </td>
+                                <td class="{tableClass.td} hidden align-top text-xs [overflow-wrap:anywhere] text-muted sm:table-cell">{@render activityLines(t)}</td>
+                            </tr>
                         {/each}</tbody></table>
                 </div>
                 <p class="text-xs text-muted">Committed = pools plus each student's total allowance. Used = tokens counted by the proxy, refreshed about every 20 seconds.</p>

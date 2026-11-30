@@ -434,19 +434,19 @@
                     <tbody>
                         {#each displayKnowledgeBases as kb (kb.id)}
                             <tr class={tableClass.tr}>
-                                <td class="{tableClass.td} max-w-xs sm:max-w-md">
+                                <td class={tableClass.td}>
                                     <button
                                         type="button"
                                         onclick={() => viewKnowledgeBase(kb.id)}
-                                        class="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-ink hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                                        class="cursor-pointer text-left text-sm font-semibold [overflow-wrap:anywhere] text-ink hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                                     >
                                         {kb.name}
                                     </button>
-                                    <p class="truncate text-sm text-muted">
+                                    <p class="line-clamp-2 text-sm break-words text-muted">
                                         {kb.description || $_('knowledgeBases.detail.noDescription', { default: 'No description provided.' })}
                                     </p>
                                     {#if kb.shared_by && !kb.is_owner}
-                                        <p class="truncate text-xs text-muted">
+                                        <p class="text-xs break-words text-muted">
                                             {$_('knowledgeBases.list.sharedBy', { values: { name: kb.shared_by }, default: `Shared by ${kb.shared_by}` })}
                                         </p>
                                     {/if}
@@ -463,28 +463,30 @@
                                         <Badge>{$_('knowledgeBases.list.readOnly', { default: 'Read-Only' })}</Badge>
                                     {/if}
                                 </td>
-                                <td class="{tableClass.td} whitespace-nowrap text-right">
-                                    <div class="flex items-center justify-end gap-1">
+                                <td class="{tableClass.td} text-right">
+                                    <div class="flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap">
                                         {#if kb.is_owner}
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
+                                                iconOnly
                                                 onclick={() => handleToggleSharing(kb)}
                                                 title={kb.is_shared ? $_('knowledgeBases.list.makePrivate', { default: 'Make private' }) : $_('knowledgeBases.list.shareWithOrg', { default: 'Share with organization' })}
-                                            >
-                                                {kb.is_shared
+                                                aria-label={kb.is_shared
                                                     ? $_('knowledgeBases.list.unshareButton', { default: 'Unshare' })
                                                     : $_('knowledgeBases.list.shareButton', { default: 'Share' })}
+                                            >
+                                                <Icon name={kb.is_shared ? 'lock' : 'share'} size={15} />
                                             </Button>
-                                            <Button variant="ghost" size="sm" onclick={() => viewKnowledgeBase(kb.id)}>
-                                                {$_('knowledgeBases.list.editButton', { default: 'Edit' })}
+                                            <Button variant="ghost" size="sm" iconOnly title={$_('knowledgeBases.list.editButton', { default: 'Edit' })} aria-label={$_('knowledgeBases.list.editButton', { default: 'Edit' })} onclick={() => viewKnowledgeBase(kb.id)}>
+                                                <Icon name="edit" size={15} />
                                             </Button>
-                                            <Button variant="ghost" size="sm" onclick={() => handleDeleteKnowledgeBase(kb)}>
-                                                {$_('knowledgeBases.list.deleteButton', { default: 'Delete' })}
+                                            <Button variant="ghost" size="sm" iconOnly title={$_('knowledgeBases.list.deleteButton', { default: 'Delete' })} aria-label={$_('knowledgeBases.list.deleteButton', { default: 'Delete' })} onclick={() => handleDeleteKnowledgeBase(kb)}>
+                                                <Icon name="trash" size={15} />
                                             </Button>
                                         {:else}
-                                            <Button variant="ghost" size="sm" onclick={() => viewKnowledgeBase(kb.id)}>
-                                                {$_('knowledgeBases.list.viewButton', { default: 'View' })}
+                                            <Button variant="ghost" size="sm" iconOnly title={$_('knowledgeBases.list.viewButton', { default: 'View' })} aria-label={$_('knowledgeBases.list.viewButton', { default: 'View' })} onclick={() => viewKnowledgeBase(kb.id)}>
+                                                <Icon name="eye" size={15} />
                                             </Button>
                                         {/if}
                                     </div>

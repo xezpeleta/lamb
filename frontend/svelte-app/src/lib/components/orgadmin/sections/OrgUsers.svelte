@@ -372,6 +372,13 @@
 
     // --- Sharing Permission Functions ---
     
+    /** What kind of account a user has, as the User Type column shows it. @param {any} user */
+    function userTypeLabel(user) {
+        if (user.auth_provider === 'lti_creator') return 'LTI Creator';
+        if (user.user_type === 'end_user') return 'End User';
+        return 'Creator';
+    }
+
     function getUserCanShare(user) {
         // Get user's can_share permission from user_config
         const config = user.user_config || {};
@@ -840,8 +847,8 @@
                         />
                     </th>
                     <th scope="col" class={tableClass.th}>Name <span class="font-medium">/ Email</span></th>
-                    <th scope="col" class={tableClass.th}>User Type</th>
-                    <th scope="col" class={tableClass.th}>Status</th>
+                    <th scope="col" class="{tableClass.th} hidden lg:table-cell">User Type</th>
+                    <th scope="col" class="{tableClass.th} hidden sm:table-cell">Status</th>
                     <th scope="col" class={tableClass.th}>Can Share</th>
                     <th scope="col" class="{tableClass.th} text-right">Actions</th>
                 </tr>
@@ -871,13 +878,17 @@
                                 />
                             </td>
                             <td class={tableClass.td}>
-                                <div class="font-semibold text-ink">{row.name || '-'}</div>
-                                <div class="text-xs text-muted">
+                                <div class="font-semibold break-words text-ink">{row.name || '-'}</div>
+                                <div class="text-xs [overflow-wrap:anywhere] text-muted">
                                     {row.email}
                                     {#if isSelf}<span>(You)</span>{/if}
                                 </div>
+                                <!-- Type and status have their own columns on wider screens. -->
+                                <div class="text-xs text-muted lg:hidden">
+                                    {userTypeLabel(row)}<span class="sm:hidden">{' · '}{row.enabled ? 'Enabled' : 'Disabled'}</span>
+                                </div>
                             </td>
-                            <td class="{tableClass.td} whitespace-nowrap">
+                            <td class="{tableClass.td} hidden whitespace-nowrap lg:table-cell">
                                 {#if row.auth_provider === 'lti_creator'}
                                     <Badge>LTI Creator</Badge>
                                 {:else if row.user_type === 'end_user'}
@@ -886,7 +897,7 @@
                                     <Badge>Creator</Badge>
                                 {/if}
                             </td>
-                            <td class="{tableClass.td} whitespace-nowrap">
+                            <td class="{tableClass.td} hidden whitespace-nowrap sm:table-cell">
                                 <Badge tone={row.enabled ? 'success' : 'neutral'} dot>{row.enabled ? 'Enabled' : 'Disabled'}</Badge>
                             </td>
                             <td class={tableClass.td}>
@@ -901,23 +912,23 @@
                                     <div class="h-5 w-9 rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-surface after:transition-transform after:content-[''] peer-checked:after:translate-x-4"></div>
                                 </label>
                             </td>
-                            <td class="{tableClass.td} whitespace-nowrap">
-                                <div class="flex justify-end gap-1">
+                            <td class={tableClass.td}>
+                                <div class="flex flex-wrap justify-end gap-1 sm:flex-nowrap">
                                     {#if row.auth_provider !== 'lti_creator'}
-                                        <Button variant="ghost" size="sm" title="Change Password" aria-label="Change Password for {row.name}" onclick={() => openChangePasswordModal(row)}>
-                                            <Icon name="lock" size={14} />Password
+                                        <Button variant="ghost" size="sm" iconOnly title="Change Password" aria-label="Change Password for {row.name}" onclick={() => openChangePasswordModal(row)}>
+                                            <Icon name="key" size={15} />
                                         </Button>
                                     {/if}
                                     {#if row.email !== ownEmail}
-                                        <Button variant="ghost" size="sm" title={takeoverText($takeoverLocale).actAsTitle} aria-label={`${takeoverText($takeoverLocale).actAs} ${row.name || row.email}`} onclick={() => actAs(row)}>
-                                            <Icon name="user" size={14} />{takeoverText($takeoverLocale).actAs}
+                                        <Button variant="ghost" size="sm" iconOnly title={takeoverText($takeoverLocale).actAsTitle} aria-label={`${takeoverText($takeoverLocale).actAs} ${row.name || row.email}`} onclick={() => actAs(row)}>
+                                            <Icon name="user" size={15} />
                                         </Button>
                                     {/if}
                                     {#if !isSelf}
                                         {#if row.enabled}
-                                            <Button variant="ghost" size="sm" title="Disable User" aria-label="Disable {row.name}" onclick={() => toggleUserStatus(row)}>Disable</Button>
+                                            <Button variant="ghost" size="sm" iconOnly title="Disable User" aria-label="Disable {row.name}" onclick={() => toggleUserStatus(row)}><Icon name="lock" size={15} /></Button>
                                         {:else}
-                                            <Button variant="ghost" size="sm" title="Enable User" aria-label="Enable {row.name}" onclick={() => toggleUserStatus(row)}>Enable</Button>
+                                            <Button variant="ghost" size="sm" iconOnly title="Enable User" aria-label="Enable {row.name}" onclick={() => toggleUserStatus(row)}><Icon name="check" size={15} /></Button>
                                         {/if}
                                     {/if}
                                 </div>

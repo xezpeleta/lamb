@@ -1,7 +1,7 @@
 <script>
     import { onMount } from 'svelte';
     import { getApiUrl, getLambApiUrl } from '$lib/config';
-    import { Alert, Badge, Button, CopyField, Field, inputClass, tableClass } from '$lib/ui';
+    import { Alert, Badge, Button, CopyField, Field, Icon, inputClass, tableClass } from '$lib/ui';
     const checkClass = 'h-4 w-4 rounded border-line text-accent focus:ring-accent';
 
     let registrations = $state([]);
@@ -87,7 +87,7 @@
 
     <div class={tableClass.wrap}>
         <table class={tableClass.table}>
-            <thead><tr><th scope="col" class={tableClass.th}>Platform</th><th scope="col" class={tableClass.th}>Client ID</th><th scope="col" class={tableClass.th}>Status</th><th scope="col" class="{tableClass.th} text-right">Action</th></tr></thead>
+            <thead><tr><th scope="col" class={tableClass.th}>Platform</th><th scope="col" class="{tableClass.th} hidden sm:table-cell">Client ID</th><th scope="col" class={tableClass.th}>Status</th><th scope="col" class="{tableClass.th} text-right">Action</th></tr></thead>
             <tbody>
                 {#each registrations as row (row.id)}
                     <tr class={tableClass.tr}>
@@ -95,10 +95,12 @@
                             <div class="font-semibold">{row.name}</div>
                             <div class="text-xs break-all text-muted">{row.issuer}</div>
                             <div class="text-xs break-all text-muted">{row.installation ? `Installation: ${row.installation}${row.installation_declared ? ' (declared)' : ''}` : 'Installation: recorded on the first launch'}</div>
+                            <!-- The client ID has its own column on wider screens. -->
+                            <div class="text-xs break-all text-muted sm:hidden">Client ID: <span class="font-mono">{row.client_id}</span></div>
                         </td>
-                        <td class="{tableClass.td} font-mono text-xs break-all">{row.client_id}</td>
+                        <td class="{tableClass.td} hidden font-mono text-xs break-all sm:table-cell">{row.client_id}</td>
                         <td class="{tableClass.td} whitespace-nowrap"><Badge tone={row.enabled ? 'success' : 'neutral'} dot>{row.enabled ? 'Enabled' : 'Disabled'}</Badge></td>
-                        <td class="{tableClass.td} text-right"><Button size="sm" variant="ghost" onclick={() => edit(row)}>Edit</Button></td>
+                        <td class="{tableClass.td} text-right"><Button size="sm" variant="ghost" iconOnly title="Edit" aria-label="Edit" onclick={() => edit(row)}><Icon name="edit" size={15} /></Button></td>
                     </tr>
                 {:else}
                     <tr class="border-t border-line"><td colspan="4" class="px-4 py-8 text-center text-sm text-muted">No LTI 1.3 platforms registered.</td></tr>

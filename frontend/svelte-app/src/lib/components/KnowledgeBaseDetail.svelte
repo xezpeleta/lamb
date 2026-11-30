@@ -1284,8 +1284,7 @@
                             <thead>
                                 <tr class="border-t border-line">
                                     <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileNameColumn', { default: 'File Name' })}</th>
-                                    <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileSizeColumn', { default: 'Size' })}</th>
-                                    <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileTypeColumn', { default: 'Type' })}</th>
+                                    <th scope="col" class="{tableClass.th} hidden sm:table-cell">{$_('knowledgeBases.detail.fileSizeColumn', { default: 'Size' })} <span class="font-medium">/ {$_('knowledgeBases.detail.fileTypeColumn', { default: 'Type' })}</span></th>
                                     <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileStatusColumn', { default: 'Status' })}</th>
                                     <th scope="col" class="{tableClass.th} text-right">{$_('knowledgeBases.detail.fileActionsColumn', { default: 'Actions' })}</th>
                                 </tr>
@@ -1295,27 +1294,29 @@
                                     {@const job = getJobForFile(file.filename, file.id)}
                                     {@const moodleOrigin = moodleSource(job)}
                                     <tr class={tableClass.tr}>
-                                        <td class="{tableClass.td} max-w-[20rem]">
+                                        <td class={tableClass.td}>
                                             {#if file.file_url}
                                                 <a
                                                     href={knowledgeBaseFileUrl(file.file_url)}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    class="block truncate font-semibold text-accent hover:underline"
+                                                    class="line-clamp-2 font-semibold [overflow-wrap:anywhere] text-accent hover:underline"
                                                     title={file.filename}
                                                 >
                                                     {file.filename}
                                                 </a>
                                             {:else}
-                                                <span class="block truncate font-semibold" title={file.filename}>{file.filename}</span>
+                                                <span class="line-clamp-2 font-semibold [overflow-wrap:anywhere]" title={file.filename}>{file.filename}</span>
                                             {/if}
                                             {#if moodleOrigin}
-                                                <a class="block truncate text-xs text-muted underline hover:text-ink" href={moodleOrigin.source_url} target="_blank" rel="noopener noreferrer" title={moodleOrigin.title}>Moodle: {moodleOrigin.title}</a>
+                                                <a class="line-clamp-1 text-xs [overflow-wrap:anywhere] text-muted underline hover:text-ink" href={moodleOrigin.source_url} target="_blank" rel="noopener noreferrer" title={moodleOrigin.title}>Moodle: {moodleOrigin.title}</a>
                                             {/if}
                                         </td>
-                                        <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{file.size ? formatFileSize(file.size) : 'N/A'}</td>
-                                        <td class="{tableClass.td} max-w-40 truncate text-muted" title={file.content_type || ''}>{file.content_type || 'Unknown'}</td>
-                                        <td class="{tableClass.td} whitespace-nowrap">
+                                        <td class="{tableClass.td} hidden sm:table-cell">
+                                            <div class="whitespace-nowrap text-muted tabular-nums">{file.size ? formatFileSize(file.size) : 'N/A'}</div>
+                                            <div class="max-w-24 truncate text-xs text-muted sm:max-w-40" title={file.content_type || ''}>{file.content_type || 'Unknown'}</div>
+                                        </td>
+                                        <td class={tableClass.td}>
                                             {#if job}
                                                 <button
                                                     type="button"
@@ -1330,11 +1331,16 @@
                                             {:else}
                                                 <Badge>{$_('knowledgeBases.detail.statusUnknown', { default: 'Unknown' })}</Badge>
                                             {/if}
+                                            <!-- Size and type have their own column on wider screens. -->
+                                            <div class="mt-1 text-xs text-muted sm:hidden">
+                                                <div class="tabular-nums">{file.size ? formatFileSize(file.size) : 'N/A'}</div>
+                                                <div class="max-w-24 truncate" title={file.content_type || ''}>{file.content_type || 'Unknown'}</div>
+                                            </div>
                                         </td>
-                                        <td class="{tableClass.td} whitespace-nowrap text-right">
+                                        <td class="{tableClass.td} text-right">
                                             {#if kb.can_modify === true}
-                                                <Button variant="ghost" size="sm" onclick={() => handleDeleteFile(file.id, file.filename)}>
-                                                    {$_('knowledgeBases.detail.fileDeleteButton', { default: 'Delete' })}
+                                                <Button variant="ghost" size="sm" iconOnly title={$_('knowledgeBases.detail.fileDeleteButton', { default: 'Delete' })} aria-label={$_('knowledgeBases.detail.fileDeleteButton', { default: 'Delete' })} onclick={() => handleDeleteFile(file.id, file.filename)}>
+                                                    <Icon name="trash" size={15} />
                                                 </Button>
                                             {/if}
                                         </td>
@@ -1719,7 +1725,7 @@
                                         <tr class="border-t border-line">
                                             <td class="px-3 py-2 font-semibold text-ink capitalize">{stage.stage.replace(/_/g, ' ')}</td>
                                             <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-muted">{formatMilliseconds(stage.duration_ms)}</td>
-                                            <td class="px-3 py-2 text-muted">{stage.message}</td>
+                                            <td class="px-3 py-2 [overflow-wrap:anywhere] text-muted">{stage.message}</td>
                                         </tr>
                                     {/each}
                                 </tbody>

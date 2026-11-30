@@ -1834,6 +1834,20 @@
     </button>
 {/snippet}
 
+{#snippet userType(/** @type {any} */ user)}
+    {#if user.role === 'admin'}
+        {t('admin.users.filtersOptions.admin', 'Admin')}
+    {:else if user.auth_provider === 'lti_creator'}
+        {t('admin.users.filtersOptions.ltiCreator', 'LTI Creator')}
+    {:else if user.user_type === 'end_user'}
+        {t('admin.users.filtersOptions.endUser', 'End User')}
+    {:else if user.organization_role === 'admin' || user.organization_role === 'owner'}
+        {t('admin.users.tableValues.orgAdmin', 'Org Admin')}
+    {:else}
+        {t('admin.users.filtersOptions.creator', 'Creator')}
+    {/if}
+{/snippet}
+
 {#snippet loading(/** @type {string} */ text)}
     <p class="flex items-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />{text}</p>
 {/snippet}
@@ -1976,12 +1990,12 @@
                                         {@render sortHeader('email', t('admin.users.table.email', 'Email'))}
                                     </span>
                                 </th>
-                                <th scope="col" class={tableClass.th}>{t('admin.users.table.userType', 'User Type')}</th>
+                                <th scope="col" class="{tableClass.th} hidden lg:table-cell">{t('admin.users.table.userType', 'User Type')}</th>
                                 <th scope="col" class={tableClass.th}>{t('admin.users.table.status', 'Status')}</th>
-                                <th scope="col" class={tableClass.th} aria-sort={usersSortBy === 'organization.name' ? (usersSortOrder === 'asc' ? 'ascending' : 'descending') : undefined}>
+                                <th scope="col" class="{tableClass.th} hidden xl:table-cell" aria-sort={usersSortBy === 'organization.name' ? (usersSortOrder === 'asc' ? 'ascending' : 'descending') : undefined}>
                                     {@render sortHeader('organization.name', t('admin.users.table.organization', 'Organization'))}
                                 </th>
-                                <th scope="col" class={tableClass.th}>{t('admin.users.table.actions', 'Actions')}</th>
+                                <th scope="col" class="{tableClass.th} text-right">{t('admin.users.table.actions', 'Actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -2000,27 +2014,19 @@
                                         <!-- `text-brand` is only a hook for the end-to-end tests; the colour is the accent. -->
                                         <button
                                             type="button"
-                                            class="text-brand cursor-pointer text-left font-semibold !text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                                            class="text-brand cursor-pointer text-left font-semibold break-words !text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                                             onclick={() => showUserDetail(user.id)}
                                             title={t('admin.users.viewProfile', 'View user profile')}
                                         >
                                             {user.name || '-'}
                                         </button>
-                                        <div class="text-xs text-muted">{user.email}</div>
+                                        <div class="text-xs [overflow-wrap:anywhere] text-muted">{user.email}</div>
+                                        <!-- Type and organization have their own columns on wide screens. -->
+                                        <div class="text-xs text-muted xl:hidden">
+                                            <span class="lg:hidden">{@render userType(user)}{' · '}</span>{user.organization ? user.organization.name || '-' : t('admin.users.tableValues.noOrganization', 'No Organization')}
+                                        </div>
                                     </td>
-                                    <td class="{tableClass.td} whitespace-nowrap text-muted">
-                                        {#if user.role === 'admin'}
-                                            {t('admin.users.filtersOptions.admin', 'Admin')}
-                                        {:else if user.auth_provider === 'lti_creator'}
-                                            {t('admin.users.filtersOptions.ltiCreator', 'LTI Creator')}
-                                        {:else if user.user_type === 'end_user'}
-                                            {t('admin.users.filtersOptions.endUser', 'End User')}
-                                        {:else if user.organization_role === 'admin' || user.organization_role === 'owner'}
-                                            {t('admin.users.tableValues.orgAdmin', 'Org Admin')}
-                                        {:else}
-                                            {t('admin.users.filtersOptions.creator', 'Creator')}
-                                        {/if}
-                                    </td>
+                                    <td class="{tableClass.td} hidden whitespace-nowrap text-muted lg:table-cell">{@render userType(user)}</td>
                                     <td class={tableClass.td}>
                                         {#if user.enabled}
                                             <Badge tone="success" dot>{t('admin.users.filtersOptions.active', 'Active')}</Badge>
@@ -2028,7 +2034,7 @@
                                             <Badge dot>{t('admin.users.filtersOptions.disabled', 'Disabled')}</Badge>
                                         {/if}
                                     </td>
-                                    <td class={tableClass.td}>
+                                    <td class="{tableClass.td} hidden xl:table-cell">
                                         {#if user.organization}
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 <span>{user.organization.name || '-'}</span>
@@ -2039,17 +2045,18 @@
                                         {/if}
                                     </td>
                                     <td class={tableClass.td}>
-                                        <div class="flex flex-wrap gap-1">
+                                        <div class="flex flex-wrap justify-end gap-1 sm:flex-nowrap">
                                             <!-- Change password (not for LTI users) -->
                                             {#if user.auth_provider !== 'lti_creator'}
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
+                                                    iconOnly
                                                     title={t('admin.users.actions.changePassword', 'Change Password')}
                                                     aria-label={t('admin.users.actions.changePassword', 'Change Password')}
                                                     onclick={() => openChangePasswordModal(user.email, user.name)}
                                                 >
-                                                    <Icon name="key" size={15} />{t('admin.users.actions.changePassword', 'Password')}
+                                                    <Icon name="key" size={15} />
                                                 </Button>
                                             {/if}
                                             <!-- Act as this creator (#523) -->
@@ -2057,11 +2064,12 @@
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
+                                                    iconOnly
                                                     title={takeoverText($takeoverLocale).actAsTitle}
                                                     aria-label={`${takeoverText($takeoverLocale).actAs} ${user.name || user.email}`}
                                                     onclick={() => actAs(user)}
                                                 >
-                                                    <Icon name="user" size={15} />{takeoverText($takeoverLocale).actAs}
+                                                    <Icon name="user" size={15} />
                                                 </Button>
                                             {/if}
                                             {#if !isSelf(user)}
@@ -2069,25 +2077,27 @@
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
+                                                        iconOnly
                                                         title={t('admin.users.actions.disable', 'Disable User')}
                                                         aria-label={t('admin.users.actions.disable', 'Disable User')}
                                                         onclick={() => toggleUserStatusAdmin(user)}
                                                     >
-                                                        <Icon name="lock" size={15} />{t('admin.users.actions.disable', 'Disable')}
+                                                        <Icon name="lock" size={15} />
                                                     </Button>
                                                 {:else}
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
+                                                        iconOnly
                                                         title={t('admin.users.actions.enable', 'Enable User')}
                                                         aria-label={t('admin.users.actions.enable', 'Enable User')}
                                                         onclick={() => toggleUserStatusAdmin(user)}
                                                     >
-                                                        <Icon name="check" size={15} />{t('admin.users.actions.enable', 'Enable')}
+                                                        <Icon name="check" size={15} />
                                                     </Button>
                                                     <!-- Only a disabled user can be deleted -->
-                                                    <Button variant="ghost" size="sm" title="Delete User" aria-label="Delete User" onclick={() => showDeleteDialog(user)}>
-                                                        <Icon name="trash" size={15} />{t('common.delete', 'Delete')}
+                                                    <Button variant="ghost" size="sm" iconOnly title="Delete User" aria-label="Delete User" onclick={() => showDeleteDialog(user)}>
+                                                        <Icon name="trash" size={15} />
                                                     </Button>
                                                 {/if}
                                             {/if}
@@ -2145,10 +2155,8 @@
                         <thead>
                             <tr>
                                 <th scope="col" class={tableClass.th}>{t('admin.organizations.table.name', 'Name')}</th>
-                                <th scope="col" class={tableClass.th}>{t('admin.organizations.table.slug', 'Slug')}</th>
                                 <th scope="col" class={tableClass.th}>{t('admin.organizations.table.status', 'Status')}</th>
-                                <th scope="col" class={tableClass.th}>{t('admin.organizations.table.type', 'Type')}</th>
-                                <th scope="col" class={tableClass.th}>{t('admin.organizations.table.actions', 'Actions')}</th>
+                                <th scope="col" class="{tableClass.th} text-right">{t('admin.organizations.table.actions', 'Actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -2163,22 +2171,23 @@
                                         >
                                             {org.name || '-'}
                                         </button>
+                                        {#if org.is_system}<Badge class="ml-1 align-middle">System</Badge>{/if}
+                                        <!-- Slug and type: the slug is what the organization is known by in addresses. -->
+                                        <div class="text-xs text-muted">
+                                            <span class="font-mono [overflow-wrap:anywhere]">{org.slug}</span>{#if !org.is_system}{' · Regular'}{/if}
+                                        </div>
                                     </td>
-                                    <td class="{tableClass.td} font-mono text-xs whitespace-nowrap">{org.slug}</td>
                                     <td class={tableClass.td}>
                                         <Badge tone={org.status === 'active' ? 'success' : 'warn'} dot>{org.status}</Badge>
                                     </td>
-                                    <td class="{tableClass.td} whitespace-nowrap text-muted">
-                                        {#if org.is_system}<Badge>System</Badge>{:else}Regular{/if}
-                                    </td>
                                     <td class={tableClass.td}>
-                                        <div class="flex flex-wrap items-center gap-1">
-                                            <Button variant="ghost" size="sm" title="Manage Organization" aria-label="Manage Organization" onclick={() => administerOrganization(org)}>
-                                                <Icon name="settings" size={15} />Manage
+                                        <div class="flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap">
+                                            <Button variant="ghost" size="sm" iconOnly title="Manage Organization" aria-label="Manage Organization" onclick={() => administerOrganization(org)}>
+                                                <Icon name="settings" size={15} />
                                             </Button>
                                             {#if !org.is_system}
-                                                <Button variant="ghost" size="sm" title="Manage Members & Roles" aria-label="Manage Members & Roles" onclick={() => openMembersModal(org)}>
-                                                    <Icon name="users" size={15} />Members
+                                                <Button variant="ghost" size="sm" iconOnly title="Manage Members & Roles" aria-label="Manage Members & Roles" onclick={() => openMembersModal(org)}>
+                                                    <Icon name="users" size={15} />
                                                 </Button>
                                             {/if}
                                             <Button
@@ -2368,55 +2377,56 @@
                         <thead>
                             <tr>
                                 <th scope="col" class={tableClass.th}>{t('admin.costManagement.table.assistant', 'Assistant')}</th>
-                                <th scope="col" class={tableClass.th}>{t('admin.costManagement.table.organization', 'Organization')}</th>
-                                <th scope="col" class={tableClass.th}>{t('admin.costManagement.table.model', 'Model')}</th>
-                                <th scope="col" class="{tableClass.th} text-right">{t('admin.costManagement.table.promptTokens', 'Prompt Tokens')}</th>
-                                <th scope="col" class="{tableClass.th} text-right">{t('admin.costManagement.table.completionTokens', 'Completion Tokens')}</th>
-                                <th scope="col" class="{tableClass.th} text-right">{t('admin.costManagement.table.cost', 'Estimated Cost')}</th>
+                                <th scope="col" class="{tableClass.th} hidden md:table-cell">{t('admin.costManagement.table.model', 'Model')}</th>
+                                <th scope="col" class="{tableClass.th} hidden text-right sm:table-cell">{t('admin.costManagement.table.tokens', 'Tokens')}</th>
+                                <th scope="col" class="{tableClass.th} text-right whitespace-normal!">{t('admin.costManagement.table.cost', 'Estimated Cost')}</th>
                                 <th scope="col" class={tableClass.th}>{t('admin.costManagement.table.quota', 'Quota')}</th>
-                                <th scope="col" class={tableClass.th}>{t('admin.costManagement.table.status', 'Status')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {#each filteredCostData as assistant (assistant.id)}
+                                {@const totalTokens = assistant.prompt_tokens + assistant.completion_tokens}
                                 <tr class={tableClass.tr}>
                                     <td class={tableClass.td}>
                                         <button
                                             type="button"
-                                            class="cursor-pointer text-left font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                                            class="cursor-pointer text-left font-semibold [overflow-wrap:anywhere] text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                                             onclick={() => openQuotaEditModal(assistant)}
                                             title="Click to edit quota"
                                         >
                                             {assistant.name}
                                         </button>
-                                        <div class="text-xs text-muted">{assistant.owner}</div>
+                                        <div class="text-xs [overflow-wrap:anywhere] text-muted">{assistant.owner}{#if assistant.organization_name}{' · '}{assistant.organization_name}{/if}</div>
+                                        <!-- Model and tokens have their own columns on wider screens. -->
+                                        <div class="font-mono text-xs [overflow-wrap:anywhere] text-muted md:hidden">{assistant.model_name || '—'}</div>
+                                        <div class="text-xs text-muted tabular-nums sm:hidden">{totalTokens.toLocaleString()} {t('admin.costManagement.table.tokensUnit', 'tokens')}</div>
                                     </td>
-                                    <td class="{tableClass.td} text-muted">{assistant.organization_name || '—'}</td>
-                                    <td class="{tableClass.td} font-mono text-xs whitespace-nowrap text-muted">{assistant.model_name || '—'}</td>
-                                    <td class="{tableClass.td} text-right text-muted tabular-nums">{assistant.prompt_tokens.toLocaleString()}</td>
-                                    <td class="{tableClass.td} text-right text-muted tabular-nums">{assistant.completion_tokens.toLocaleString()}</td>
+                                    <td class="{tableClass.td} hidden md:table-cell">
+                                        <div class="max-w-40 truncate font-mono text-xs text-muted xl:max-w-56" title={assistant.model_name || ''}>{assistant.model_name || '—'}</div>
+                                    </td>
+                                    <td class="{tableClass.td} hidden text-right tabular-nums sm:table-cell">
+                                        <div class="text-muted">{totalTokens.toLocaleString()}</div>
+                                        <div class="text-xs text-muted"><span class="whitespace-nowrap">{assistant.prompt_tokens.toLocaleString()} {t('admin.costManagement.table.tokensIn', 'in')}</span> · <span class="whitespace-nowrap">{assistant.completion_tokens.toLocaleString()} {t('admin.costManagement.table.tokensOut', 'out')}</span></div>
+                                    </td>
                                     <td class="{tableClass.td} text-right font-semibold tabular-nums {assistant.cost_usd > 0 ? '' : 'text-muted'}">${assistant.cost_usd.toFixed(4)}</td>
-                                    <td class="{tableClass.td} min-w-28">
-                                        {#if !assistant.quota_enabled}
-                                            <span class="text-xs text-muted">{t('admin.costManagement.quota.noQuota', 'No quota')}</span>
-                                        {:else if assistant.cost_limit_usd != null}
-                                            {@const tablePct = (assistant.cost_usd / assistant.cost_limit_usd) * 100}
-                                            {@const hasAlert = assistant.alert_thresholds && assistant.alert_thresholds.some((/** @type {number} */ threshold) => threshold <= tablePct)}
-                                            <div class="flex flex-col gap-1">
-                                                <span class="text-xs tabular-nums">${assistant.cost_limit_usd.toFixed(2)}</span>
-                                                {@render meter(tablePct, assistant.quota_exceeded ? 'danger' : hasAlert ? 'warn' : 'ok')}
-                                                <span class="text-xs text-muted tabular-nums">{tablePct.toFixed(1)}% used</span>
-                                            </div>
-                                        {/if}
-                                    </td>
                                     <td class={tableClass.td}>
-                                        {#if assistant.quota_exceeded}
-                                            <Badge tone="danger" dot>{t('admin.costManagement.quota.exceeded', 'Exceeded')}</Badge>
-                                        {:else if assistant.quota_enabled}
-                                            <Badge tone="success" dot>{t('admin.costManagement.quota.active', 'Active')}</Badge>
-                                        {:else}
-                                            <Badge dot>{t('admin.costManagement.quota.disabled', 'Disabled')}</Badge>
-                                        {/if}
+                                        <div class="flex min-w-24 flex-col items-start gap-1">
+                                            {#if assistant.quota_exceeded}
+                                                <Badge tone="danger" dot>{t('admin.costManagement.quota.exceeded', 'Exceeded')}</Badge>
+                                            {:else if assistant.quota_enabled}
+                                                <Badge tone="success" dot>{t('admin.costManagement.quota.active', 'Active')}</Badge>
+                                            {:else}
+                                                <Badge dot>{t('admin.costManagement.quota.disabled', 'Disabled')}</Badge>
+                                            {/if}
+                                            {#if assistant.quota_enabled && assistant.cost_limit_usd != null}
+                                                {@const tablePct = (assistant.cost_usd / assistant.cost_limit_usd) * 100}
+                                                {@const hasAlert = assistant.alert_thresholds && assistant.alert_thresholds.some((/** @type {number} */ threshold) => threshold <= tablePct)}
+                                                {@render meter(tablePct, assistant.quota_exceeded ? 'danger' : hasAlert ? 'warn' : 'ok')}
+                                                <span class="text-xs text-muted tabular-nums">${assistant.cost_limit_usd.toFixed(2)} · <span class="whitespace-nowrap">{tablePct.toFixed(1)}% used</span></span>
+                                            {:else if !assistant.quota_enabled}
+                                                <span class="text-xs text-muted">{t('admin.costManagement.quota.noQuota', 'No quota')}</span>
+                                            {/if}
+                                        </div>
                                     </td>
                                 </tr>
                             {/each}
@@ -2785,20 +2795,22 @@
                     <thead>
                         <tr>
                             <th scope="col" class={tableClass.th}>User</th>
-                            <th scope="col" class={tableClass.th}>Type</th>
+                            <th scope="col" class="{tableClass.th} hidden sm:table-cell">Type</th>
                             <th scope="col" class={tableClass.th}>Role</th>
-                            <th scope="col" class={tableClass.th}>Status</th>
-                            <th scope="col" class={tableClass.th}>Actions</th>
+                            <th scope="col" class="{tableClass.th} hidden sm:table-cell">Status</th>
+                            <th scope="col" class="{tableClass.th} text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {#each orgMembers as member (member.id)}
                             <tr class={tableClass.tr}>
                                 <td class={tableClass.td}>
-                                    <div class="font-semibold">{member.name || '-'}</div>
-                                    <div class="text-xs text-muted">{member.email}</div>
+                                    <div class="font-semibold break-words">{member.name || '-'}</div>
+                                    <div class="text-xs [overflow-wrap:anywhere] text-muted">{member.email}</div>
+                                    <!-- Type and status have their own columns on wider screens. -->
+                                    <div class="text-xs text-muted sm:hidden">{member.auth_provider === 'lti_creator' ? 'LTI Creator' : 'Creator'} · {member.enabled ? 'Active' : 'Disabled'}</div>
                                 </td>
-                                <td class="{tableClass.td} whitespace-nowrap text-muted">{member.auth_provider === 'lti_creator' ? 'LTI Creator' : 'Creator'}</td>
+                                <td class="{tableClass.td} hidden whitespace-nowrap text-muted sm:table-cell">{member.auth_provider === 'lti_creator' ? 'LTI Creator' : 'Creator'}</td>
                                 <td class={tableClass.td}>
                                     {#if member.role === 'admin'}
                                         <Badge tone="success">Admin</Badge>
@@ -2806,21 +2818,21 @@
                                         <Badge>Member</Badge>
                                     {/if}
                                 </td>
-                                <td class={tableClass.td}>
+                                <td class="{tableClass.td} hidden sm:table-cell">
                                     {#if member.enabled}
                                         <Badge tone="success" dot>Active</Badge>
                                     {:else}
                                         <Badge dot>Disabled</Badge>
                                     {/if}
                                 </td>
-                                <td class={tableClass.td}>
+                                <td class="{tableClass.td} text-right">
                                     {#if member.role === 'admin'}
-                                        <Button size="sm" title="Demote to Member" disabled={isUpdatingRole} onclick={() => updateMemberRole(member.id, 'member')}>
-                                            <Icon name="chevronDown" size={15} />Demote
+                                        <Button variant="ghost" size="sm" iconOnly title="Demote to Member" aria-label="Demote" disabled={isUpdatingRole} onclick={() => updateMemberRole(member.id, 'member')}>
+                                            <Icon name="chevronDown" size={15} />
                                         </Button>
                                     {:else}
-                                        <Button size="sm" title="Promote to Admin" disabled={isUpdatingRole} onclick={() => updateMemberRole(member.id, 'admin')}>
-                                            <Icon name="chevronUp" size={15} />Promote
+                                        <Button variant="ghost" size="sm" iconOnly title="Promote to Admin" aria-label="Promote" disabled={isUpdatingRole} onclick={() => updateMemberRole(member.id, 'admin')}>
+                                            <Icon name="chevronUp" size={15} />
                                         </Button>
                                     {/if}
                                 </td>

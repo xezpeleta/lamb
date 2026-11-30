@@ -38,8 +38,9 @@ test.describe('Chat activity pagination regression', () => {
         expect(seen).toEqual(expected.map(c => c.id));
       }
       await page.goto(`/assistants?view=detail&id=${fixtureCase.assistant_id}&aacTab=activity`);
-      const rows = page.locator('tbody tr').filter({ hasText: 'PaginationQA' });
-      const titles = () => rows.locator('td:nth-child(4)').allTextContents();
+      // Each conversation is a row of the chat history list: its title is the first, bold line.
+      const rows = page.locator('li').filter({ hasText: 'PaginationQA' });
+      const titles = () => rows.locator('button span.font-semibold').allTextContents();
       async function check(start, count) {
         await expect(rows).toHaveCount(Math.min(count, expected.length - start));
         await expect.poll(async () => (await titles()).map(t => t.trim())).toEqual(expected.slice(start, start + count).map(c => c.title));

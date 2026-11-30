@@ -173,20 +173,26 @@
             <thead>
                 <tr>
                     <th scope="col" class={tableClass.th}>Name</th>
-                    <th scope="col" class={tableClass.th}>Description</th>
-                    <th scope="col" class={tableClass.th}>Owner</th>
+                    <th scope="col" class="{tableClass.th} hidden xl:table-cell">Owner</th>
                     <th scope="col" class={tableClass.th}>Status</th>
-                    <th scope="col" class={tableClass.th}>Shared</th>
-                    <th scope="col" class={tableClass.th}>Created</th>
+                    <th scope="col" class="{tableClass.th} hidden sm:table-cell">Shared</th>
                     <th scope="col" class="{tableClass.th} text-right">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {#each filteredAssistants as assistant (assistant.id)}
                     <tr class={tableClass.tr}>
-                        <td class="{tableClass.td} font-semibold whitespace-nowrap">{assistant.name}</td>
-                        <td class="{tableClass.td} max-w-xs truncate text-muted">{assistant.description || '—'}</td>
-                        <td class="{tableClass.td} whitespace-nowrap text-muted">{assistant.owner}</td>
+                        <td class={tableClass.td}>
+                            <div class="font-semibold [overflow-wrap:anywhere]">{assistant.name}</div>
+                            {#if assistant.description}
+                                <div class="line-clamp-2 text-xs text-muted" title={assistant.description}>{assistant.description}</div>
+                            {/if}
+                            <!-- Owner has its own column on wide screens; the creation date is here always. -->
+                            <div class="text-xs text-muted">
+                                <span class="[overflow-wrap:anywhere] xl:hidden">{assistant.owner}{' · '}</span><span class="tabular-nums">Created {formatDate(assistant.created_at)}</span>
+                            </div>
+                        </td>
+                        <td class="{tableClass.td} hidden text-muted xl:table-cell"><span class="[overflow-wrap:anywhere]">{assistant.owner}</span></td>
                         <td class="{tableClass.td} whitespace-nowrap">
                             {#if assistant.published}
                                 <Badge tone="success" dot>Published</Badge>
@@ -194,7 +200,7 @@
                                 <Badge dot>Unpublished</Badge>
                             {/if}
                         </td>
-                        <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">
+                        <td class="{tableClass.td} hidden text-muted tabular-nums sm:table-cell">
                             {#if assistantShareCounts[assistant.id] !== undefined}
                                 {#if assistantShareCounts[assistant.id] === 0}
                                     Not shared
@@ -205,9 +211,8 @@
                                 —
                             {/if}
                         </td>
-                        <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{formatDate(assistant.created_at)}</td>
-                        <td class="{tableClass.td} text-right whitespace-nowrap">
-                            <Button size="sm" onclick={() => openAssistantSharingModal(assistant)}>Manage Sharing</Button>
+                        <td class="{tableClass.td} text-right">
+                            <Button variant="ghost" size="sm" iconOnly title="Manage Sharing" aria-label="Manage Sharing" onclick={() => openAssistantSharingModal(assistant)}><Icon name="share" size={15} /></Button>
                         </td>
                     </tr>
                 {/each}

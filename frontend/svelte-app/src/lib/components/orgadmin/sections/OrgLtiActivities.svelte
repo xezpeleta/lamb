@@ -92,38 +92,43 @@
                 <thead>
                     <tr>
                         <th scope="col" class={tableClass.th}>Activity</th>
-                        <th scope="col" class={tableClass.th}>Course</th>
-                        <th scope="col" class={tableClass.th}>Assistants</th>
-                        <th scope="col" class={tableClass.th}>Owner</th>
-                        <th scope="col" class={tableClass.th}>Options</th>
+                        <th scope="col" class="{tableClass.th} hidden sm:table-cell">Assistants</th>
+                        <th scope="col" class="{tableClass.th} hidden lg:table-cell">Owner</th>
                         <th scope="col" class={tableClass.th}>Status</th>
-                        <th scope="col" class={tableClass.th}>Created</th>
                         <th scope="col" class="{tableClass.th} text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {#each ltiActivities as activity (activity.id)}
+                        {@const owner = activity.owner_name || activity.owner_email || activity.configured_by_name || activity.configured_by_email || '-'}
+                        {@const assistants = `${activity.assistant_count || 0} assistant${(activity.assistant_count || 0) !== 1 ? 's' : ''}`}
                         <tr class={tableClass.tr}>
                             <td class={tableClass.td}>
-                                <div class="font-semibold text-ink">{activity.activity_name || '(unnamed)'}</div>
-                                <div class="max-w-[200px] truncate font-mono text-xs text-muted" title={activity.resource_link_id}>{activity.resource_link_id}</div>
+                                <div class="font-semibold break-words text-ink">{activity.activity_name || '(unnamed)'}</div>
+                                <div class="text-xs break-words text-ink">{activity.context_title || activity.context_id || '-'}</div>
+                                <!-- Owner and assistants have their own columns on wider screens. -->
+                                <div class="text-xs text-muted lg:hidden"><span class="[overflow-wrap:anywhere]">{owner}</span><span class="sm:hidden">{' · '}{assistants}</span></div>
+                                <div class="flex flex-wrap gap-x-1 text-xs text-muted">
+                                    <span class="max-w-32 truncate font-mono sm:max-w-56" title={activity.resource_link_id}>{activity.resource_link_id}</span>
+                                    <span class="whitespace-nowrap tabular-nums">· {activity.created_at ? new Date(activity.created_at * 1000).toLocaleDateString() : '-'}</span>
+                                </div>
                             </td>
-                            <td class={tableClass.td}>{activity.context_title || activity.context_id || '-'}</td>
-                            <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{activity.assistant_count || 0} assistant{(activity.assistant_count || 0) !== 1 ? 's' : ''}</td>
-                            <td class={tableClass.td}>{activity.owner_name || activity.owner_email || activity.configured_by_name || activity.configured_by_email || '-'}</td>
-                            <td class="{tableClass.td} whitespace-nowrap">
-                                {#if activity.chat_visibility_enabled}
-                                    <span title="Instructors can view anonymized chat transcripts"><Badge>Chat visible</Badge></span>
+                            <td class="{tableClass.td} hidden whitespace-nowrap text-muted tabular-nums sm:table-cell">{assistants}</td>
+                            <td class="{tableClass.td} hidden lg:table-cell"><span class="[overflow-wrap:anywhere]">{owner}</span></td>
+                            <td class={tableClass.td}>
+                                <div class="flex flex-col items-start gap-1">
+                                    <Badge tone={activity.status === 'active' ? 'success' : 'neutral'} dot>{activity.status}</Badge>
+                                    {#if activity.chat_visibility_enabled}
+                                        <span title="Instructors can view anonymized chat transcripts"><Badge>Chat visible</Badge></span>
+                                    {/if}
+                                </div>
+                            </td>
+                            <td class="{tableClass.td} text-right">
+                                {#if activity.status === 'active'}
+                                    <Button variant="ghost" size="sm" iconOnly title="Disable" aria-label="Disable" onclick={() => toggleActivityStatus(activity)}><Icon name="lock" size={15} /></Button>
                                 {:else}
-                                    <span class="text-xs text-muted">—</span>
+                                    <Button variant="ghost" size="sm" iconOnly title="Enable" aria-label="Enable" onclick={() => toggleActivityStatus(activity)}><Icon name="check" size={15} /></Button>
                                 {/if}
-                            </td>
-                            <td class="{tableClass.td} whitespace-nowrap">
-                                <Badge tone={activity.status === 'active' ? 'success' : 'neutral'} dot>{activity.status}</Badge>
-                            </td>
-                            <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{activity.created_at ? new Date(activity.created_at * 1000).toLocaleDateString() : '-'}</td>
-                            <td class="{tableClass.td} text-right whitespace-nowrap">
-                                <Button variant="ghost" size="sm" onclick={() => toggleActivityStatus(activity)}>{activity.status === 'active' ? 'Disable' : 'Enable'}</Button>
                             </td>
                         </tr>
                     {/each}

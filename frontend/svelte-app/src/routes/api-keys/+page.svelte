@@ -88,27 +88,30 @@
                     <thead>
                         <tr>
                             <th class={tableClass.th}>{text.prefix}</th>
-                            <th class={tableClass.th}>{text.label}</th>
                             <th class={tableClass.th}>{text.status}</th>
-                            <th class={tableClass.th}>{text.createdAt}</th>
-                            <th class={tableClass.th}>{text.lastUsed}</th>
-                            <th class={tableClass.th}>{text.expiresAt}</th>
+                            <th class="{tableClass.th} hidden md:table-cell">{text.lastUsed}</th>
+                            <th class="{tableClass.th} hidden md:table-cell">{text.expiresAt}</th>
                             <th class={tableClass.th}></th>
                         </tr>
                     </thead>
                     <tbody>
                         {#each keys as key (key.id)}
                             <tr class={tableClass.tr} data-api-key={key.id}>
-                                <td class={tableClass.td}><code class="font-mono text-xs whitespace-nowrap">{key.key_prefix}…</code></td>
-                                <td class={tableClass.td}>{key.label || ''}</td>
+                                <td class={tableClass.td}>
+                                    {#if key.label}<div class="font-semibold break-words">{key.label}</div>{/if}
+                                    <code class="font-mono text-xs [overflow-wrap:anywhere] text-muted">{key.key_prefix}…</code>
+                                    <div class="text-xs text-muted tabular-nums">{text.createdAt}: {when(key.created_at)}</div>
+                                    <!-- Last use and expiry have their own columns on wider screens. -->
+                                    <div class="text-xs text-muted tabular-nums md:hidden">{text.lastUsed}: {when(key.last_used_at)}</div>
+                                    <div class="text-xs text-muted tabular-nums md:hidden">{text.expiresAt}: {when(key.expires_at)}</div>
+                                </td>
                                 <td class={tableClass.td}>
                                     {#if key.status === 'active'}<Badge tone="success" dot>{text.active}</Badge>{:else}<Badge dot>{text.revoked}</Badge>{/if}
                                 </td>
-                                <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{when(key.created_at)}</td>
-                                <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{when(key.last_used_at)}</td>
-                                <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{when(key.expires_at)}</td>
+                                <td class="{tableClass.td} hidden text-muted tabular-nums md:table-cell">{when(key.last_used_at)}</td>
+                                <td class="{tableClass.td} hidden text-muted tabular-nums md:table-cell">{when(key.expires_at)}</td>
                                 <td class="{tableClass.td} text-right">
-                                    {#if key.status === 'active'}<Button variant="ghost" size="sm" onclick={() => askRevoke(key)}>{text.revoke}</Button>{/if}
+                                    {#if key.status === 'active'}<Button variant="ghost" size="sm" iconOnly title={text.revoke} aria-label={text.revoke} onclick={() => askRevoke(key)}><Icon name="close" size={15} /></Button>{/if}
                                 </td>
                             </tr>
                         {/each}

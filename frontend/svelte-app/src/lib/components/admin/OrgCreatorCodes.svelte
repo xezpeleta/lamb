@@ -6,7 +6,7 @@
     import { _, locale } from '$lib/i18n';
     import { apiFetch } from '$lib/services/apiClient';
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
-    import { Alert, Badge, Button, Field, Spinner, inputClass, tableClass } from '$lib/ui';
+    import { Alert, Badge, Button, Field, Icon, Spinner, inputClass, tableClass } from '$lib/ui';
 
     /** @type {{ org?: string | null }} */
     let { org = null } = $props();
@@ -253,26 +253,29 @@
                             <thead>
                                 <tr>
                                     <th scope="col" class="{tableClass.th} pl-5">{$_('creatorCodes.list.label')}</th>
-                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.code')}</th>
                                     <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.status')}</th>
-                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.uses')}</th>
-                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.expires')}</th>
+                                    <th scope="col" class="{tableClass.th} whitespace-normal!">{$_('creatorCodes.list.uses')} <span class="font-medium">/ {$_('creatorCodes.list.expires')}</span></th>
                                     <th scope="col" class="{tableClass.th} pr-5 text-right">{$_('creatorCodes.list.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {#each codes as code (code.id)}
                                     <tr class={tableClass.tr} data-creator-code={code.id}>
-                                        <td class="{tableClass.td} pl-5 {code.label ? 'font-semibold' : 'text-muted'}">{code.label || $_('creatorCodes.list.noLabel')}</td>
-                                        <td class="{tableClass.td} whitespace-nowrap"><code class="font-mono text-xs">…{code.hint}</code></td>
+                                        <td class="{tableClass.td} pl-5">
+                                            <div class="break-words {code.label ? 'font-semibold' : 'text-muted'}">{code.label || $_('creatorCodes.list.noLabel')}</div>
+                                            <!-- The code, known only by its last characters. -->
+                                            <code class="font-mono text-xs text-muted" title={$_('creatorCodes.list.code')}>…{code.hint}</code>
+                                        </td>
                                         <td class="{tableClass.td} whitespace-nowrap">
                                             <Badge tone={statusTones[code.status] || 'neutral'}>{statusTones[code.status] ? $_(`creatorCodes.status.${code.status}`) : code.status}</Badge>
                                         </td>
-                                        <td class="{tableClass.td} whitespace-nowrap tabular-nums">{#if code.max_uses === null || code.max_uses === undefined}{code.use_count}{:else}{code.use_count} / {code.max_uses}{/if}</td>
-                                        <td class="{tableClass.td} whitespace-nowrap text-muted">{code.expires_at ? dateFormat.format(new Date(code.expires_at * 1000)) : $_('creatorCodes.list.noExpiry')}</td>
-                                        <td class="{tableClass.td} pr-5 text-right whitespace-nowrap">
-                                            <Button size="sm" variant="ghost" onclick={() => toggleCode(code)} disabled={togglingId === code.id}>
-                                                {code.enabled ? $_('creatorCodes.list.disable') : $_('creatorCodes.list.enable')}
+                                        <td class={tableClass.td}>
+                                            <div class="whitespace-nowrap tabular-nums">{#if code.max_uses === null || code.max_uses === undefined}{code.use_count}{:else}{code.use_count} / {code.max_uses}{/if}</div>
+                                            <div class="text-xs text-muted">{code.expires_at ? dateFormat.format(new Date(code.expires_at * 1000)) : $_('creatorCodes.list.noExpiry')}</div>
+                                        </td>
+                                        <td class="{tableClass.td} pr-5 text-right">
+                                            <Button size="sm" variant="ghost" iconOnly title={code.enabled ? $_('creatorCodes.list.disable') : $_('creatorCodes.list.enable')} aria-label={code.enabled ? $_('creatorCodes.list.disable') : $_('creatorCodes.list.enable')} onclick={() => toggleCode(code)} disabled={togglingId === code.id}>
+                                                <Icon name={code.enabled ? 'lock' : 'check'} size={15} />
                                             </Button>
                                         </td>
                                     </tr>
