@@ -85,6 +85,7 @@
   let localeLoaded = $state(false);
   
   import { Icon } from '$lib/ui';
+  import { requestSectionReset } from '$lib/stores/navReset';
   import { apiFetch } from '$lib/services/apiClient';
   import { ORG_GROUPS, groupOf, normalizeSection, orgUrl, rememberedOrg, rememberOrg } from '$lib/utils/orgSections';
 
@@ -97,6 +98,15 @@
 
   /** @type {(key: string, fallback: string) => string} */
   let t = $derived((key, fallback) => (localeLoaded ? $_(key, { default: fallback }) : fallback));
+  /**
+   * The link of the page already in view: its address does not change, so the page is asked to
+   * go back to its first view (the list, from an editor opened inside it).
+   * @param {string} href
+   */
+  function resetIfHere(href) {
+    const here = $page.url.pathname + ($page.url.search || '');
+    if (base + href === here || (href === '/' && here === base)) requestSectionReset();
+  }
   /** @param {string} route */
   const at = (route) => path === base + route || path.startsWith(base + route + '/');
 
@@ -363,6 +373,7 @@
           <a
             href="{base}{item.href}"
             aria-current={item.active ? 'page' : undefined}
+            onclick={() => resetIfHere(item.href)}
             {...item.attrs}
             class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent {item.active ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-sunken hover:text-ink'}"
           >

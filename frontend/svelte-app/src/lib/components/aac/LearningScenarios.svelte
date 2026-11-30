@@ -93,6 +93,13 @@
         return sidebarBusy.subscribe(value=> { if(wasBusy && !value) void refreshFromServer(); wasBusy=value; });
     });
     onDestroy(()=>clearDraft());
+    // The sidebar link of this section, clicked while a scenario is open, returns to the list:
+    // not over an unsaved draft unless the teacher agrees.
+    onMount(()=> {
+        const keepDraft=(event)=>{ if(busy || (dirty() && !window.confirm(t.discard))) event.preventDefault(); };
+        window.addEventListener('lamb:section-reset', keepDraft);
+        return ()=>window.removeEventListener('lamb:section-reset', keepDraft);
+    });
     onMount(()=>action(async()=> { await load(); if(initialId) { item=await getScenario(initialId); original=JSON.stringify(item); loadedId=item.id; editing=initialTab==='edit'; } }));
 </script>
 <section class="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5" data-aac-resource={loadedId ? 'learning-scenario' : 'learning-scenarios'} data-aac-id={loadedId} data-aac-tab={loadedId ? (editing ? 'edit':'view') : ''}>
@@ -115,13 +122,13 @@
     {#if item}
         <div><Button variant="ghost" size="sm" onclick={back} disabled={busy}><Icon name="arrowLeft" size={14} />{t.back}</Button></div>
         {#if editing}
-        <Card class="max-w-3xl" title={t.singular}>
+        <Card title={t.singular}>
             <form class="flex flex-col gap-4" bind:this={form} onsubmit={save} oninput={markWorkspaceDirty} onchange={markWorkspaceDirty}>
                 <Field id="scenario-title" label={t.title} required>
                     <input id="scenario-title" class={inputClass} required maxlength="200" bind:value={item.title} />
                 </Field>
                 <Field id="scenario-content" label={t.content}>
-                    <textarea id="scenario-content" class={inputClass} rows="14" maxlength="20000" bind:value={item.content}></textarea>
+                    <textarea id="scenario-content" class="{inputClass} min-h-[50vh]" rows="14" maxlength="20000" bind:value={item.content}></textarea>
                 </Field>
                 <Field id="scenario-moodle-course" label="Moodle course ID (optional)" class="max-w-xs">
                     <input id="scenario-moodle-course" class={inputClass} type="number" min="1" step="1" value={item.links?.moodle_course_id ?? ''} oninput={event => item.links = event.currentTarget.value ? {moodle_course_id:Number(event.currentTarget.value)} : {}} />
@@ -133,7 +140,7 @@
             </form>
         </Card>
         {:else}
-        <Card class="max-w-3xl" title={item.title}>
+        <Card title={item.title}>
             {#snippet aside()}{#if data.default_id===item.id}<Badge tone="success">{t.default}</Badge>{/if}{/snippet}
             <div class="flex flex-col gap-4">
                 <div class="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{item.content}</div>

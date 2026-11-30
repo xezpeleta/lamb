@@ -5,6 +5,7 @@
 	import { page } from '$app/stores';
 	import { base } from '$app/paths';
 	import Nav from '$lib/components/Nav.svelte';
+	import { navReset } from '$lib/stores/navReset';
 	import Footer from '$lib/components/Footer.svelte';
 	import AacSidebar from '$lib/components/aac/AacSidebar.svelte';
 	import { sidebarOpen, sidebarWidth, sidebarMobile, frontendDestination } from '$lib/stores/aacStore.svelte';
@@ -135,7 +136,8 @@
 				</a>
 			</div>
 		{:else if sessionReady && !loginRequired}
-			{@render children()}
+			<!-- Recreated when the link of the section in view is clicked, to return to its first view -->
+			{#key $navReset}{@render children()}{/key}
 		{/if}
 	</main>
 
