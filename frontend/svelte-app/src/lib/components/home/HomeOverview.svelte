@@ -112,7 +112,7 @@
 						</span>
 					{/if}
 				{/snippet}
-				{#if isLoading && !profile}
+				{#if !profile && !error}
 					<p class="px-5 pb-5 text-sm text-muted" role="status">{$_('home.dashboard.loading', { default: 'Loading your dashboard...' })}</p>
 				{:else if assistants.length}
 					<ul class="border-t border-line">

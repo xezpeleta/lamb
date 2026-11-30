@@ -4,7 +4,7 @@
 	import Signup from '$lib/components/Signup.svelte';
 	import HomeOverview from '$lib/components/home/HomeOverview.svelte';
 	import { user } from '$lib/stores/userStore';
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { _, locale } from '$lib/i18n';
 	import { apiFetch } from '$lib/services/apiClient';
 	import { getMyProfile } from '$lib/services/adminService';
@@ -142,11 +142,15 @@
 	}
 
 	// Load data when component mounts
-	onMount(() => {
-		if ($user.isLoggedIn) {
-			loadProfile();
-			loadNews();
-		}
+	// The profile of whoever is signed in: on arrival, and again after signing in on this same
+	// page (the page is not mounted again then, so mounting alone would miss it).
+	let profileFor = '';
+	$effect(() => {
+		const token = $user.isLoggedIn ? $user.token : null;
+		if (!token) { profileFor = ''; profileData = null; return; }
+		if (profileFor === token) return;
+		profileFor = token;
+		untrack(() => loadProfile());
 	});
 
 	// Reload news when language changes
