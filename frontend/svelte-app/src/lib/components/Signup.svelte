@@ -67,8 +67,8 @@
 
 <div class="w-full">
   <div>
-    <h1 class="text-3xl leading-tight font-bold text-ink">{localeLoaded ? $_('auth.signupTitle') : 'Sign Up'}</h1>
-    <p class="mt-2 mb-8 text-sm text-muted">{localeLoaded ? $_('auth.signupSubtitle', { default: 'Create your account with the key your organization gave you.' }) : 'Create your account with the key your organization gave you.'}</p>
+    <h1 class="text-center text-2xl leading-tight font-bold tracking-tight text-ink">{localeLoaded ? $_('auth.signupTitle') : 'Sign Up'}</h1>
+    <p class="mt-1.5 mb-7 text-center text-sm text-muted">{localeLoaded ? $_('auth.signupSubtitle', { default: 'Create your account with the key your organization gave you.' }) : 'Create your account with the key your organization gave you.'}</p>
     <form onsubmit={submitSignup} class="space-y-5">
       <div class="space-y-1.5">
         <label for="name" class="block text-sm font-semibold text-ink">{localeLoaded ? $_('auth.name') : 'Name'}</label>

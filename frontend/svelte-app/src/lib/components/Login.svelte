@@ -90,8 +90,8 @@
 
 <div class="w-full">
   <div>
-    <h1 class="text-3xl leading-tight font-bold text-ink">{localeLoaded ? $_('auth.loginTitle') : 'Login'}</h1>
-    <p class="mt-2 mb-8 text-sm text-muted">{localeLoaded ? $_('auth.loginSubtitle', { default: 'Sign in to your workspace.' }) : 'Sign in to your workspace.'}</p>
+    <h1 class="text-center text-2xl leading-tight font-bold tracking-tight text-ink">{localeLoaded ? $_('auth.loginTitle') : 'Login'}</h1>
+    <p class="mt-1.5 mb-7 text-center text-sm text-muted">{localeLoaded ? $_('auth.loginSubtitle', { default: 'Sign in to your workspace.' }) : 'Sign in to your workspace.'}</p>
     <form onsubmit={submitLogin} class="space-y-5">
       <div class="space-y-1.5">
         <label for="email" class="block text-sm font-semibold text-ink">{localeLoaded ? $_('auth.email') : 'Email'}</label>

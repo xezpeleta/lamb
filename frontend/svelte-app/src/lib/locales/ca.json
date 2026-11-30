@@ -43,10 +43,6 @@
   "auth": {
     "signupSubtitle": "Crea el teu compte amb la clau que t’ha donat la teva organització.",
     "loginSubtitle": "Accedeix al teu espai de treball.",
-    "heroPoint3": "Codi obert i amb la privacitat primer: la teva institució conserva les seves dades.",
-    "heroPoint2": "Publica’l a Moodle o a qualsevol LMS compatible amb LTI.",
-    "heroPoint1": "Crea un assistent sense codi: escriu-ne les instruccions, tria un model i afegeix-hi el material del teu curs.",
-    "heroTitle": "Assistents d’aprenentatge amb IA, creats per docents.",
     "login": "Iniciar Sessió",
     "signup": "Registrar-se",
     "email": "Correu Electrònic",

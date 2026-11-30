@@ -10,18 +10,11 @@
 	import { getMyProfile } from '$lib/services/adminService';
 	import { renderMarkdownSafe } from '$lib/utils/sanitize';
 	import { base } from '$app/paths';
-	import { Icon } from '$lib/ui';
 	import LanguageSelector from '$lib/components/LanguageSelector.svelte';
 	import { VERSION_INFO } from '$lib/version.js';
 
 	/** A text of the interface, or its English until the language has loaded. @type {(key: string, fallback: string) => string} */
 	let text = $derived((key, fallback) => ($locale ? $_(key, { default: fallback }) : fallback));
-	/** What LAMB is, in three lines, for the sign-in page. @type {[any, string][]} */
-	let heroPoints = $derived([
-		['edit', text('auth.heroPoint1', 'Build an assistant without code: write its instructions, choose a model, add your course material.')],
-		['cap', text('auth.heroPoint2', 'Publish it to Moodle or any LMS that speaks LTI.')],
-		['lock', text('auth.heroPoint3', 'Open source and privacy-first: your institution keeps its data.')]
-	]);
 
 	// Track mount status so async fetches that resolve after the user
 	// navigates away don't write state to a destroyed component. Also tag
@@ -182,71 +175,34 @@
 		{isLoadingNews}
 	/>
 {:else}
-	<!-- Signed out: what LAMB is on one side, sign in or sign up on the other -->
-	<div class="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-		<aside class="auth-brand relative hidden flex-col justify-between overflow-hidden bg-ink p-12 text-surface lg:flex">
-			<div class="relative flex items-center gap-3">
-				<img src="{base}/img/lamb_icon.png" alt="" class="h-10 w-10 rounded-xl bg-surface object-contain p-1" />
-				<span class="text-xl font-bold tracking-wide">LAMB</span>
-			</div>
-			<div class="relative max-w-lg">
-				<p class="text-4xl leading-[1.15] font-bold text-balance xl:text-5xl">{text('auth.heroTitle', 'AI learning assistants, built by teachers.')}</p>
-				<ul class="mt-10 flex flex-col gap-5">
-					{#each heroPoints as [icon, line] (icon)}
-						<li class="flex items-start gap-4">
-							<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface/10"><Icon name={icon} /></span>
-							<span class="pt-1.5 text-sm leading-relaxed text-surface/80">{line}</span>
-						</li>
-					{/each}
-				</ul>
-			</div>
-			<p class="relative text-xs text-surface/60">
-				{text('app.tagline', 'Learning Assistants Manager and Builder')} · v{VERSION_INFO.version} ·
-				<a href="https://lamb-project.org" target="_blank" rel="noopener noreferrer" class="underline hover:text-surface">lamb-project.org</a>
-			</p>
-		</aside>
+	<!-- Signed out: one centred column; the mark, the form in a card, and a quiet line about LAMB -->
+	<div class="relative flex min-h-screen flex-col items-center bg-canvas px-4">
+		<div class="absolute top-4 right-4"><LanguageSelector size="small" /></div>
 
-		<section class="flex min-h-screen min-w-0 flex-col bg-canvas">
-			<div class="flex items-center justify-between gap-3 p-5">
-				<div class="flex items-center gap-2 lg:invisible">
-					<img src="{base}/img/lamb_icon.png" alt="" class="h-8 w-8 rounded-lg object-contain" />
-					<span class="text-lg font-bold tracking-wide text-ink">LAMB</span>
-				</div>
-				<LanguageSelector size="small" />
+		<div class="flex w-full max-w-sm flex-1 flex-col justify-center py-16">
+			<div class="mb-8 flex flex-col items-center gap-3">
+				<img src="{base}/img/lamb_icon.png" alt="" class="h-12 w-12 rounded-2xl border border-line bg-surface object-contain p-1.5 shadow-sm" />
+				<span class="text-sm font-bold tracking-[0.25em] text-ink">LAMB</span>
 			</div>
-			<div class="flex flex-1 items-center justify-center px-6 pt-4 pb-20">
-				<div class="w-full max-w-sm">
-					{#if authMode === 'login'}
-						<Login on:show-signup={showSignup} />
-					{:else}
-						<Signup on:show-login={showLogin} />
-					{/if}
-				</div>
+			<div class="auth-card rounded-2xl border border-line bg-surface p-6 sm:p-8">
+				{#if authMode === 'login'}
+					<Login on:show-signup={showSignup} />
+				{:else}
+					<Signup on:show-login={showLogin} />
+				{/if}
 			</div>
-		</section>
+		</div>
+
+		<p class="pb-6 text-center text-xs text-muted">
+			{text('app.tagline', 'Learning Assistants Manager and Builder')} · v{VERSION_INFO.version} ·
+			<a href="https://lamb-project.org" target="_blank" rel="noopener noreferrer" class="whitespace-nowrap hover:text-ink hover:underline">lamb-project.org</a>
+		</p>
 	</div>
 {/if}
 
 <style>
-	/* The brand side: a faint dot grid and one soft light in the accent colour. Decoration only. */
-	.auth-brand::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background-image: radial-gradient(var(--color-surface) 1px, transparent 1px);
-		background-size: 24px 24px;
-		opacity: 0.08;
-	}
-	.auth-brand::after {
-		content: '';
-		position: absolute;
-		right: -12rem;
-		bottom: -14rem;
-		width: 34rem;
-		height: 34rem;
-		border-radius: 9999px;
-		background: var(--color-accent);
-		filter: blur(90px);
-		opacity: 0.55;
+	/* A soft lift for the sign-in card: a hairline and a wide, faint shadow. */
+	.auth-card {
+		box-shadow: 0 1px 2px rgb(22 23 27 / 0.04), 0 12px 32px -16px rgb(22 23 27 / 0.16);
 	}
 </style>
