@@ -38,6 +38,7 @@
 		fileError = '',
 		onFilesChanged,
 		onchange,
+		onragchange = undefined,
 		/** Extra content for the model and knowledge card (the rubric selector). @type {import('svelte').Snippet | undefined} */
 		knowledge = undefined,
 		/** Extra content for the Advanced block (the prompt template). @type {import('svelte').Snippet | undefined} */
@@ -147,7 +148,7 @@
 		{/if}
 
 		<Field id="rag-processor" label={$_('assistants.form.ragProcessor.label', { default: 'RAG Processor' })}>
-			<select id="rag-processor" bind:value={selectedRagProcessor} onchange={onchange} class={inputClass}>
+			<select id="rag-processor" bind:value={selectedRagProcessor} onchange={() => { onchange?.(); onragchange?.(); }} class={inputClass}>
 				{#each ragProcessors as processor (processor)}
 					<option value={processor}>{processor.replace(/_/g, ' ').replace(/\b\w/g, (/** @type {string} */ l) => l.toUpperCase())}</option>
 				{/each}

@@ -11,7 +11,7 @@
 	import { validateImportedAssistant } from './logic/importAssistantValidator.js';
 	import { createAssistantFormState, resetFormFieldsToDefaults, populateFormFields, revertToInitial, clearRagDependentState, handleFieldChange } from './logic/assistantFormState.svelte.js';
 	import { fetchKnowledgeBases, fetchRubricsList, fetchUserFiles } from './logic/assistantFormFetchers.js';
-	import { validateSubmission, buildAssistantPayload } from './logic/assistantFormSubmit.js';
+	import { validateSubmission, buildAssistantPayload, templateForRag } from './logic/assistantFormSubmit.js';
 	import AssistantFormHeader from './components/AssistantFormHeader.svelte';
 	import AssistantNameField from './components/AssistantNameField.svelte';
 	import AssistantDescriptionField from './components/AssistantDescriptionField.svelte';
@@ -170,6 +170,17 @@
 			form.pendingKBSelections = null; // Clear pending state
 		}
 	});
+
+	/**
+	 * Choosing a RAG processor that retrieves content puts {context} in the prompt template, so the
+	 * assistant can be saved; the Advanced block opens to show what changed.
+	 */
+	function adaptTemplateToRag() {
+		const next = templateForRag(form.prompt_template, form.selectedRagProcessor, form.selectedPromptProcessor);
+		if (next === (form.prompt_template || '')) return;
+		form.prompt_template = next;
+		form.isAdvancedMode = true;
+	}
 
 	// Effect to fetch KBs/Files when RAG processor changes
 	$effect(() => {
@@ -469,6 +480,7 @@
 				fileError={form.fileError}
 				onFilesChanged={() => doFetchUserFiles(true)}
 				onchange={() => handleFieldChange(form)}
+				onragchange={adaptTemplateToRag}
 			>
 				{#snippet knowledge()}
 					{#if showRubricSelector}

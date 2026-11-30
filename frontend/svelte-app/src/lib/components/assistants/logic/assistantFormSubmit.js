@@ -125,3 +125,25 @@ export function buildAssistantPayload(form) {
 		RAG_endpoint: ''
 	};
 }
+
+/** The template the server gives a new RAG assistant that omits one (backend/creator_interface/assistant_router.py). */
+export const DEFAULT_RAG_TEMPLATE = 'Context:\n{context}\n\nUser: {user_input}';
+
+/**
+ * The prompt template once a RAG processor that retrieves content is chosen: it needs {context},
+ * where that content goes. An empty or bare "{user_input}" template becomes the default one; any
+ * other template keeps its text, with the context placed before it. Templates that already have
+ * {context}, custom prompt processors, and the other RAG processors are left as they are.
+ * @param {string} template
+ * @param {string} rag - the RAG processor just chosen
+ * @param {string} [promptProcessor]
+ * @returns {string}
+ */
+export function templateForRag(template, rag, promptProcessor = 'simple_augment') {
+	const current = template || '';
+	if ((promptProcessor || 'simple_augment') !== 'simple_augment') return current;
+	if (!(isKbBasedRag(rag) || isSingleFileRag(rag))) return current;
+	if (current.includes('{context}')) return current;
+	if (['', '{user_input}'].includes(current.trim())) return DEFAULT_RAG_TEMPLATE;
+	return `Context:\n{context}\n\n${current}`;
+}
