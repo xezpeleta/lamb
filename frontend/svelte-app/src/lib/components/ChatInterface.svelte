@@ -5,6 +5,7 @@
     import { renderMarkdownWithMath } from '$lib/utils/renderMarkdown.js';
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
     import { apiFetch } from '$lib/services/apiClient';
+    import { Button, Icon, Spinner } from '$lib/ui';
 
     // Track mount status so async fetches that resolve after the user
     // navigates away don't write state to a destroyed component, and so
@@ -46,6 +47,7 @@
      * @property {string} id - Unique ID for the message
      * @property {('user'|'assistant')} role - Role of the message sender
      * @property {string} content - Content of the message
+     * @property {any[]} [images] - Generated images, when the assistant returns them
      */
 
     /**
@@ -598,107 +600,70 @@
 
 </script>
 
-<div class="flex h-full chat-max-height border border-gray-300 rounded-md overflow-hidden shadow-sm">
-    <!-- Sidebar: Chat History -->
+<div class="flex h-[calc(100vh-14rem)] min-h-[26rem] flex-col sm:flex-row">
     {#if showSidebar}
-    <div class="w-64 flex-shrink-0 border-r border-gray-200 bg-gray-50 flex flex-col">
-        <!-- Sidebar Header -->
-        <div class="p-3 border-b border-gray-200 flex items-center justify-between">
-            <span class="font-medium text-gray-700 text-sm">Chat History</span>
-            <button
-                onclick={() => startNewChat()}
-                class="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 flex items-center gap-1"
-                title="Start new chat"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                New
-            </button>
+    <aside class="flex max-h-48 w-full shrink-0 flex-col border-b border-line bg-canvas sm:max-h-none sm:w-60 sm:border-r sm:border-b-0" aria-label="Chat History">
+        <div class="flex items-center justify-between gap-2 px-3 py-2">
+            <span class="text-xs font-semibold text-muted">Chat History</span>
+            <div class="flex items-center gap-1">
+                <Button size="sm" onclick={() => startNewChat()} title="Start new chat"><Icon name="plus" size={14} />New</Button>
+                <Button variant="ghost" size="sm" iconOnly onclick={() => showSidebar = false} title="Hide" aria-label="Hide chat history"><Icon name="chevronLeft" size={15} /></Button>
+            </div>
         </div>
-        
-        <!-- Chat List -->
-        <div class="flex-grow overflow-y-auto">
+        <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {#if isLoadingChats}
-                <div class="p-4 text-center text-gray-500 text-sm">Loading...</div>
+                <p class="flex items-center gap-2 px-1 py-3 text-sm text-muted" role="status"><Spinner />Loading...</p>
             {:else if chatList.length === 0}
-                <div class="p-4 text-center text-gray-500 text-sm">No chats yet</div>
+                <p class="px-1 py-3 text-sm text-muted">No chats yet</p>
             {:else}
                 {#each [...groupedChats] as [dateGroup, chats]}
-                    <div class="px-3 py-2">
-                        <div class="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">{dateGroup}</div>
+                    <div class="px-1 pt-2 pb-1 text-xs font-medium text-muted">{dateGroup}</div>
+                    <ul>
                         {#each chats as chat (chat.id)}
-                            <div
-                                class="w-full text-left px-2 py-2 rounded text-sm hover:bg-gray-200 transition-colors group flex items-center justify-between cursor-pointer
-                                    {currentChatId === chat.id ? 'bg-blue-100 text-blue-800' : 'text-gray-700'}"
-                                role="button"
-                                tabindex="0"
-                                onclick={() => loadChat(chat.id)}
-                                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') loadChat(chat.id); }}
-                            >
-                                <span class="truncate flex-grow">{chat.title}</span>
+                            <li class="flex items-center rounded-md {currentChatId === chat.id ? 'bg-accent-soft text-accent' : 'text-ink hover:bg-sunken'}">
                                 <button
-                                    onclick={(e) => { e.stopPropagation(); deleteChat(chat.id); }}
-                                    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); deleteChat(chat.id); } }}
-                                    class="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-600 transition-opacity"
+                                    type="button"
+                                    class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-accent {currentChatId === chat.id ? 'font-semibold' : ''}"
+                                    aria-current={currentChatId === chat.id ? 'true' : undefined}
+                                    onclick={() => loadChat(chat.id)}
+                                >{chat.title}</button>
+                                <button
+                                    type="button"
+                                    onclick={() => deleteChat(chat.id)}
+                                    class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:text-danger focus-visible:outline-2 focus-visible:outline-accent"
                                     title="Delete chat"
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            </div>
+                                    aria-label="Delete chat"
+                                ><Icon name="trash" size={14} /></button>
+                            </li>
                         {/each}
-                    </div>
+                    </ul>
                 {/each}
             {/if}
         </div>
-        
-        <!-- Toggle Sidebar Button -->
-        <button
-            onclick={() => showSidebar = false}
-            class="p-2 border-t border-gray-200 text-gray-500 hover:text-gray-700 text-xs flex items-center justify-center gap-1"
-        >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-            </svg>
-            Hide
-        </button>
-    </div>
+    </aside>
     {/if}
 
-    <!-- Main Chat Area -->
-    <div class="flex-grow flex flex-col min-w-0">
-        <!-- Header -->
-        <div class="p-2 border-b border-gray-200 bg-gray-50 flex items-center justify-between gap-2">
-            <!-- Toggle Sidebar (when hidden) -->
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div class="flex items-center gap-2 border-b border-line px-3 py-2">
             {#if !showSidebar}
-                <button
-                    onclick={() => showSidebar = true}
-                    class="p-1 text-gray-500 hover:text-gray-700"
-                    title="Show chat history"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
+                <Button variant="ghost" size="sm" iconOnly onclick={() => showSidebar = true} title="Show chat history" aria-label="Show chat history"><Icon name="menu" size={16} /></Button>
             {/if}
-            
-            <!-- Chat Title (editable) -->
-            <div class="flex-grow min-w-0">
+            <div class="min-w-0 flex-1">
                 {#if isEditingTitle}
                     <input
-                       type="text"
-                       bind:value={editTitleInput}
-                       onblur={() => updateChatTitle()}
-                       onkeydown={(e) => { if (e.key === 'Enter') updateChatTitle(); if (e.key === 'Escape') isEditingTitle = false; }}
-                       class="w-full px-2 py-1 text-lg font-semibold text-gray-700 border border-blue-500 rounded focus:outline-none"
-                       use:focusOnMount
-                   />
+                        type="text"
+                        aria-label="Chat title"
+                        bind:value={editTitleInput}
+                        onblur={() => updateChatTitle()}
+                        onkeydown={(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter') updateChatTitle(); if (e.key === 'Escape') isEditingTitle = false; }}
+                        class="block w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm font-semibold text-ink focus:border-accent focus:ring-1 focus:ring-accent"
+                        use:focusOnMount
+                    />
                 {:else}
                     <button
+                        type="button"
                         onclick={() => { if (currentChatId) { editTitleInput = currentChatTitle; isEditingTitle = true; } }}
-                        class="text-lg font-semibold text-gray-700 hover:text-blue-600 truncate block w-full text-left"
+                        class="block w-full truncate rounded-md text-left text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-accent enabled:cursor-pointer enabled:hover:text-accent"
                         title={currentChatId ? "Click to edit title" : "Start chatting to create a new chat"}
                         disabled={!currentChatId}
                     >
@@ -706,72 +671,50 @@
                     </button>
                 {/if}
             </div>
-            
-            <!-- Markdown Toggle -->
-            <label class="flex items-center space-x-2 text-sm text-gray-600 flex-shrink-0">
-                <input type="checkbox" bind:checked={renderMarkdown} class="rounded" />
+            <label class="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted">
+                <input type="checkbox" bind:checked={renderMarkdown} class="rounded border-line text-accent focus:ring-accent" />
                 <span class="hidden sm:inline">Render as markdown</span>
+                <span class="sm:hidden">Markdown</span>
             </label>
         </div>
 
-        <!-- Message Display Area -->
-        <div bind:this={chatContainer} class="flex-grow p-4 overflow-y-auto space-y-4 bg-white">
+        <div bind:this={chatContainer} class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             {#if messages.length === 0}
-                <div class="flex items-center justify-center h-full text-gray-400">
-                    <div class="text-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-2 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                        </svg>
-                        <p>Start a conversation</p>
-                    </div>
+                <div class="m-auto flex flex-col items-center gap-2 text-muted">
+                    <Icon name="chat" size={32} />
+                    <p class="text-sm">Start a conversation</p>
                 </div>
             {:else}
                 {#each messages as message (message.id)}
                     <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
-                        <div 
-                            class="max-w-xs md:max-w-md lg:max-w-lg xl:max-w-xl px-4 py-2 rounded-lg shadow {message.role === 'user' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'}"
-                        >
+                        <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 text-sm break-words lg:max-w-2xl {message.role === 'user' ? 'bg-accent text-accent-ink' : 'bg-sunken text-ink'}">
                             {#if message.role === 'assistant' && isStreaming && message.id === messages[messages.length - 1].id}
-                                <span class="italic">{message.content || 'Thinking...'}</span>
-                            {:else}
-                                {#if message.images && message.images.length > 0}
-                                    <div class="space-y-2">
-                                        {#each message.images as image (image.index)}
-                                            <div class="border rounded-lg overflow-hidden max-w-sm">
-                                                <button
-                                                    onclick={() => window.open(this.src, '_blank')}
-                                                    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.open(this.src, '_blank'); } }}
-                                                    class="w-full p-0 border-0 bg-transparent cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded-lg overflow-hidden"
-                                                    aria-label="View generated image in full size"
-                                                    title="Click to view full size"
-                                                >
-                                                    <img
-                                                        src="data:{image.mime_type};base64,{image.image_base64}"
-                                                        alt="AI-generated artwork"
-                                                        class="w-full h-auto max-h-96 object-contain hover:opacity-90 transition-opacity"
-                                                    />
-                                                </button>
-                                                <div class="p-2 bg-gray-50 text-xs text-gray-600">
-                                                    <div class="flex justify-between items-center">
-                                                        <span>{image.width} × {image.height}</span>
-                                                        <button
-                                                            class="text-blue-600 hover:text-blue-800 underline"
-                                                            onclick={() => downloadImage(image, message.id)}
-                                                        >
-                                                            Download
-                                                        </button>
-                                                    </div>
-                                                </div>
+                                <span class="whitespace-pre-wrap {message.content ? '' : 'text-muted'}">{message.content || 'Thinking...'}</span>
+                            {:else if message.images && message.images.length > 0}
+                                <div class="flex flex-col gap-2">
+                                    {#each message.images as image (image.index)}
+                                        {@const src = `data:${image.mime_type};base64,${image.image_base64}`}
+                                        <div class="max-w-sm overflow-hidden rounded-lg border border-line bg-surface">
+                                            <button
+                                                type="button"
+                                                onclick={() => window.open(src, '_blank')}
+                                                class="block w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                                                aria-label="View generated image in full size"
+                                                title="Click to view full size"
+                                            >
+                                                <img {src} alt="AI-generated artwork" class="h-auto max-h-96 w-full object-contain" />
+                                            </button>
+                                            <div class="flex items-center justify-between gap-2 border-t border-line px-2.5 py-1.5 text-xs text-muted">
+                                                <span class="tabular-nums">{image.width} × {image.height}</span>
+                                                <button type="button" class="cursor-pointer font-semibold text-accent hover:underline" onclick={() => downloadImage(image, message.id)}>Download</button>
                                             </div>
-                                        {/each}
-                                    </div>
-                                {:else}
-                                    {#if renderMarkdown}
-                                        <div class="prose prose-sm {message.role === 'user' ? 'prose-invert' : ''}">{@html renderMarkdownWithMath(message.content)}</div>
-                                    {:else}
-                                        <p class="whitespace-pre-wrap">{message.content}</p>
-                                    {/if}
-                                {/if}
+                                        </div>
+                                    {/each}
+                                </div>
+                            {:else if renderMarkdown}
+                                <div class="prose prose-sm max-w-none {message.role === 'user' ? 'prose-invert' : ''}">{@html renderMarkdownWithMath(message.content)}</div>
+                            {:else}
+                                <p class="whitespace-pre-wrap">{message.content}</p>
                             {/if}
                         </div>
                     </div>
@@ -779,39 +722,28 @@
             {/if}
             {#if isLoading && !isStreaming && messages[messages.length - 1]?.role === 'user'}
                 <div class="flex justify-start">
-                    <div class="max-w-xs md:max-w-md lg:max-w-lg xl:max-w-xl px-4 py-2 rounded-lg shadow bg-gray-200 text-gray-800 italic">
-                        Thinking...
-                    </div>
+                    <div class="rounded-xl bg-sunken px-3.5 py-2 text-sm text-muted" role="status">Thinking...</div>
                 </div>
             {/if}
         </div>
 
-        <!-- Input Area -->
-        <div class="p-3 border-t border-gray-200 bg-gray-50">
-            <form data-aac-transient onsubmit={(e) => { e.preventDefault(); handleSubmit(); return false; }} class="flex items-center space-x-2">
-                <input
-                    type="text"
-                    bind:value={input}
-                    placeholder="Type your message..."
-                    disabled={isLoading}
-                    class="flex-grow border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
-                />
-                <button
-                    type="submit"
-                    disabled={isLoading || !input.trim()}
-                    class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    {#if isLoading}
-                        <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                    {:else}
-                        Send
-                    {/if}
-                </button>
-            </form>
-        </div>
+        <form data-aac-transient onsubmit={(e) => { e.preventDefault(); handleSubmit(); return false; }} class="flex items-center gap-2 border-t border-line p-3">
+            <input
+                type="text"
+                aria-label="Message"
+                bind:value={input}
+                placeholder="Type your message..."
+                disabled={isLoading}
+                class="block min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent disabled:bg-sunken disabled:text-muted"
+            />
+            <Button variant="primary" type="submit" disabled={isLoading || !input.trim()}>
+                {#if isLoading}
+                    <Spinner /><span class="sr-only">Sending</span>
+                {:else}
+                    <Icon name="send" size={15} />Send
+                {/if}
+            </Button>
+        </form>
     </div>
 </div>
 
@@ -826,10 +758,3 @@
     onconfirm={confirmDeleteChat}
     oncancel={cancelDeleteChat}
 />
-
-<style>
-    .chat-max-height {
-        max-height: calc(100vh - 200px);
-        min-height: 400px;
-    }
-</style>

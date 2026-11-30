@@ -60,7 +60,7 @@ describe('extractModelsFromConnectorData', () => {
 describe('highlightPlaceholders', () => {
 	test('highlights placeholders in text', () => {
 		const result = highlightPlaceholders('Hello {context}', ['{context}']);
-		expect(result).toContain('<span class="bg-blue-100');
+		expect(result).toContain('<span class="bg-accent-soft');
 		expect(result).toContain('{context}');
 	});
 	test('returns empty string for falsy input', () => {

@@ -3,10 +3,10 @@
     import { getUserKnowledgeBases, getSharedKnowledgeBases, deleteKnowledgeBase, toggleKBSharing } from '$lib/services/knowledgeBaseService';
     import { _ } from '$lib/i18n';
     import { user } from '$lib/stores/userStore';
-    import { base } from '$app/paths';
     import CreateKnowledgeBaseModal from '$lib/components/modals/CreateKnowledgeBaseModal.svelte';
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
     import { createEventDispatcher } from 'svelte';
+    import { Alert, Badge, Button, EmptyState, Icon, PageHeader, Spinner, Tabs, tableClass } from '$lib/ui';
     
     // Import filtering/pagination components
     import Pagination from './common/Pagination.svelte';
@@ -343,106 +343,52 @@
     }
 </script>
 
-<div class="bg-white shadow overflow-hidden sm:rounded-md">
-    <div class="p-4 border-b border-gray-200 sm:flex sm:items-center sm:justify-between">
-        <h3 class="text-lg leading-6 font-medium text-gray-900">
-            {$_('knowledgeBases.list.title', { default: 'Knowledge Bases' })}
-        </h3>
-        <div class="mt-3 sm:mt-0 sm:ml-4">
-            <button
-                onclick={showCreateModal}
-                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-brand hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-            >
-                {$_('knowledgeBases.list.createButton', { default: 'Create Knowledge Base' })}
-            </button>
-        </div>
-    </div>
+<div class="flex flex-col gap-5">
+    <PageHeader
+        title={$_('knowledgeBases.pageTitle', { default: 'Knowledge Bases' })}
+        description={$_('knowledgeBases.pageDescription', { default: 'Manage your knowledge bases for use with learning assistants.' })}
+    >
+        {#snippet actions()}
+            <Button variant="primary" onclick={showCreateModal}>
+                <Icon name="plus" />{$_('knowledgeBases.list.createButton', { default: 'Create Knowledge Base' })}
+            </Button>
+        {/snippet}
+    </PageHeader>
 
     {#if successMessage}
-        <div class="p-4 bg-green-50 border-b border-green-100">
-            <div class="text-sm text-green-700">
-                {successMessage}
-            </div>
-        </div>
+        <Alert tone="success">{successMessage}</Alert>
     {/if}
 
     {#if loading}
-        <div class="p-6 text-center">
-            <div class="animate-pulse text-gray-500">
-                {$_('knowledgeBases.list.loading', { default: 'Loading knowledge bases...' })}
-            </div>
-        </div>
+        <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status">
+            <Spinner />{$_('knowledgeBases.list.loading', { default: 'Loading knowledge bases...' })}
+        </p>
     {:else if error}
-        <div class="p-6 text-center">
-            <div class="text-red-500">
-                {#if serverOffline}
-                    <div>
-                        <p class="font-bold mb-2">
-                            {$_('knowledgeBases.list.serverOffline', { default: 'Knowledge Base Server Offline' })}
-                        </p>
-                        <p>
-                            {$_('knowledgeBases.list.tryAgainLater', { default: 'Please try again later or contact an administrator.' })}
-                        </p>
-                    </div>
-                {:else}
-                    {error}
-                {/if}
-            </div>
-            <button
-                onclick={() => loadKnowledgeBases()}
-                class="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-brand hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-            >
-                {$_('knowledgeBases.list.retry', { default: 'Retry' })}
-            </button>
-        </div>
+        <Alert tone="danger" title={serverOffline ? $_('knowledgeBases.list.serverOffline', { default: 'Knowledge Base Server Offline' }) : ''}>
+            {#if serverOffline}
+                {$_('knowledgeBases.list.tryAgainLater', { default: 'Please try again later or contact an administrator.' })}
+            {:else}
+                {error}
+            {/if}
+            {#snippet actions()}
+                <Button size="sm" onclick={() => loadKnowledgeBases()}>{$_('knowledgeBases.list.retry', { default: 'Retry' })}</Button>
+            {/snippet}
+        </Alert>
     {:else}
-        <!-- Tabs -->
-        <div class="border-b border-gray-200">
-            <div class="flex space-x-4 px-6 pt-4">
-                <button
-                    onclick={() => handleTabSwitch('my')}
-                    class="px-4 py-2 text-sm font-medium rounded-md {currentTab === 'my' ? 'bg-brand text-white' : 'text-gray-600 hover:text-gray-900'}"
-                >
-                    {$_('knowledgeBases.list.myKBs', { default: 'My Knowledge Bases' })}
-                    {#if currentTab === 'my'}
-                        <span class="ml-2 bg-white bg-opacity-30 text-white py-0.5 px-2 rounded-full text-xs">
-                            {ownedKnowledgeBases.length}
-                        </span>
-                    {/if}
-                </button>
-                <button
-                    onclick={() => handleTabSwitch('shared')}
-                    class="px-4 py-2 text-sm font-medium rounded-md {currentTab === 'shared' ? 'bg-brand text-white' : 'text-gray-600 hover:text-gray-900'}"
-                >
-                    {$_('knowledgeBases.list.sharedKBs', { default: 'Shared Knowledge Bases' })}
-                    {#if currentTab === 'shared'}
-                        <span class="ml-2 bg-white bg-opacity-30 text-white py-0.5 px-2 rounded-full text-xs">
-                            {sharedKnowledgeBases.length}
-                        </span>
-                    {/if}
-                </button>
-            </div>
-        </div>
-        
-        <!-- Info message for shared tab -->
+        <Tabs
+            label={$_('knowledgeBases.list.title', { default: 'Knowledge Bases' })}
+            tabs={[
+                { id: 'my', label: $_('knowledgeBases.list.myKBs', { default: 'My Knowledge Bases' }) },
+                { id: 'shared', label: $_('knowledgeBases.list.sharedKBs', { default: 'Shared Knowledge Bases' }) }
+            ]}
+            value={currentTab}
+            onchange={handleTabSwitch}
+        />
+
         {#if currentTab === 'shared'}
-            <div class="mx-6 mt-4 mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                <div class="flex">
-                    <div class="flex-shrink-0">
-                        <svg class="h-5 w-5 text-blue-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                        </svg>
-                    </div>
-                    <div class="ml-3">
-                        <p class="text-sm text-blue-700">
-                            {$_('knowledgeBases.list.sharedTabInfo', { default: 'Note: Knowledge bases you own will not appear in this list, even if they are shared. Your own shared knowledge bases can be found in the "My Knowledge Bases" tab.' })}
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <Alert>{$_('knowledgeBases.list.sharedTabInfo', { default: 'Note: Knowledge bases you own will not appear in this list, even if they are shared. Your own shared knowledge bases can be found in the "My Knowledge Bases" tab.' })}</Alert>
         {/if}
-        
-        <!-- Filter Bar -->
+
         <FilterBar
             searchPlaceholder={$_('knowledgeBases.searchPlaceholder', { default: 'Search knowledge bases...' })}
             searchValue={searchTerm}
@@ -458,162 +404,113 @@
             on:sortChange={handleSortChange}
             on:clearFilters={handleClearFilters}
         />
-        
-        <!-- Results count -->
-        <div class="flex justify-between items-center mb-4 px-6">
-            <div class="text-sm text-gray-600">
-                {#if searchTerm}
-                    Showing <span class="font-medium">{totalItems}</span> of <span class="font-medium">{currentTabKBs.length}</span> {currentTab === 'my' ? 'owned' : 'shared'} knowledge bases
+
+        {#if displayKnowledgeBases.length === 0}
+            <div class="rounded-xl border border-line bg-surface">
+                {#if currentTabKBs.length === 0}
+                    <EmptyState
+                        title={currentTab === 'my'
+                            ? $_('knowledgeBases.list.noOwned', { default: 'You have no knowledge bases yet. Create one to get started!' })
+                            : $_('knowledgeBases.list.noShared', { default: 'No shared knowledge bases available.' })}
+                    />
                 {:else}
-                    <span class="font-medium">{totalItems}</span> {currentTab === 'my' ? 'owned' : 'shared'} knowledge {totalItems === 1 ? 'base' : 'bases'}
+                    <EmptyState title={$_('knowledgeBases.list.noMatches', { default: 'No knowledge bases match your search' })}>
+                        <Button onclick={handleClearFilters}>{$_('knowledgeBases.list.clearSearch', { default: 'Clear search' })}</Button>
+                    </EmptyState>
                 {/if}
             </div>
-        </div>
-        
-        {#if displayKnowledgeBases.length === 0}
-            {#if currentTabKBs.length === 0}
-                <!-- No knowledge bases in this tab -->
-                <div class="p-6 text-center">
-                    <div class="text-gray-500">
-                        {currentTab === 'my' 
-                            ? $_('knowledgeBases.list.noOwned', { default: 'You have no knowledge bases yet. Create one to get started!' })
-                            : $_('knowledgeBases.list.noShared', { default: 'No shared knowledge bases available.' })
-                        }
-                    </div>
-                </div>
-            {:else}
-                <!-- No results match filters -->
-                <div class="p-6 text-center">
-                    <p class="text-gray-500 mb-4">No knowledge bases match your search</p>
-                    <button 
-                        onclick={handleClearFilters}
-                        class="text-brand hover:text-brand-hover hover:underline focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand rounded-md px-3 py-1"
-                    >
-                        Clear search
-                    </button>
-                </div>
-            {/if}
         {:else}
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {$_('knowledgeBases.list.nameColumn', { default: 'Name' })}
-                        </th>
-                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {$_('knowledgeBases.list.descriptionColumn', { default: 'Description' })}
-                        </th>
-                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {$_('knowledgeBases.list.createdColumn', { default: 'Created' })}
-                        </th>
-                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {$_('knowledgeBases.list.statusColumn', { default: 'Status' })}
-                        </th>
-                        <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {$_('knowledgeBases.list.actionsColumn', { default: 'Actions' })}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    {#each displayKnowledgeBases as kb (kb.id)}
+            <!-- A real table: each knowledge base is one <tr>, its name a <button> (end-to-end tests find rows that way). -->
+            <div class={tableClass.wrap}>
+                <table class={tableClass.table}>
+                    <thead>
                         <tr>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">
-                                    <button 
-                                      type="button"
-                                      onclick={() => viewKnowledgeBase(kb.id)}
-                                      class="text-brand hover:text-brand-hover hover:underline text-left font-medium p-0 bg-transparent border-0 cursor-pointer"
-                                    >
-                                      {kb.name}
-                                    </button>
-                                </div>
-                                <div class="text-sm text-gray-500">{kb.id}</div>
-                                {#if kb.shared_by && !kb.is_owner}
-                                    <div class="text-xs text-gray-400 mt-1">
-                                        {$_('knowledgeBases.list.sharedBy', { values: { name: kb.shared_by }, default: `Shared by ${kb.shared_by}` })}
-                                    </div>
-                                {/if}
-                            </td>
-                            <td class="px-6 py-4 whitespace-normal">
-                                <div class="text-sm text-gray-900">{kb.description || '-'}</div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm text-gray-900">{formatDate(kb.created_at)}</div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {#if kb.is_owner}
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {kb.is_shared ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
-                                        {kb.is_shared ? $_('knowledgeBases.list.shared', { default: 'Shared' }) : $_('knowledgeBases.list.private', { default: 'Private' })}
-                                    </span>
-                                {:else}
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                                        {$_('knowledgeBases.list.readOnly', { default: 'Read-Only' })}
-                                    </span>
-                                {/if}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                <div class="flex items-center justify-end gap-2">
-                                    {#if kb.is_owner}
-                                        <!-- Sharing toggle for owners -->
-                                        <button
-                                            onclick={() => handleToggleSharing(kb)}
-                                            class="text-sm px-2 py-1 rounded border {kb.is_shared ? 'border-green-300 text-green-700 bg-green-50 hover:bg-green-100' : 'border-gray-300 text-gray-700 bg-gray-50 hover:bg-gray-100'}"
-                                            title={kb.is_shared ? $_('knowledgeBases.list.makePrivate', { default: 'Make private' }) : $_('knowledgeBases.list.shareWithOrg', { default: 'Share with organization' })}
-                                        >
-                                            {kb.is_shared ? '🔒 Unshare' : '🔓 Share'}
-                                        </button>
-                                    {/if}
-                                    <button 
-                                        onclick={() => viewKnowledgeBase(kb.id)}
-                                        class="text-brand hover:text-brand-hover"
-                                    >
-                                        {$_('knowledgeBases.list.viewButton', { default: 'View' })}
-                                    </button>
-                                    {#if kb.is_owner}
-                                        <button 
-                                            type="button"
-                                            onclick={() => viewKnowledgeBase(kb.id)}
-                                            class="text-brand hover:text-brand-hover"
-                                        >
-                                            {$_('knowledgeBases.list.editButton', { default: 'Edit' })}
-                                        </button>
-                                        <button 
-                                            type="button"
-                                            class="text-red-600 hover:text-red-900" 
-                                            onclick={() => handleDeleteKnowledgeBase(kb)}>
-                                            {$_('knowledgeBases.list.deleteButton', { default: 'Delete' })}
-                                        </button>
-                                    {/if}
-                                </div>
-                            </td>
+                            <th scope="col" class={tableClass.th}>{$_('knowledgeBases.list.nameColumn', { default: 'Name' })}</th>
+                            <th scope="col" class="{tableClass.th} hidden md:table-cell">{$_('knowledgeBases.list.createdColumn', { default: 'Created' })}</th>
+                            <th scope="col" class={tableClass.th}>{$_('knowledgeBases.list.statusColumn', { default: 'Status' })}</th>
+                            <th scope="col" class="{tableClass.th} text-right">{$_('knowledgeBases.list.actionsColumn', { default: 'Actions' })}</th>
                         </tr>
-                    {/each}
-                </tbody>
-            </table>
-        </div>
-        
-        <!-- Pagination -->
-        {#if totalItems > 0}
-            <Pagination
-                {currentPage}
-                {totalPages}
-                {totalItems}
-                {itemsPerPage}
-                itemsPerPageOptions={[5, 10, 25, 50]}
-                on:pageChange={handlePageChange}
-                on:itemsPerPageChange={handleItemsPerPageChange}
-            />
-        {/if}
+                    </thead>
+                    <tbody>
+                        {#each displayKnowledgeBases as kb (kb.id)}
+                            <tr class={tableClass.tr}>
+                                <td class="{tableClass.td} max-w-xs sm:max-w-md">
+                                    <button
+                                        type="button"
+                                        onclick={() => viewKnowledgeBase(kb.id)}
+                                        class="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-ink hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                                    >
+                                        {kb.name}
+                                    </button>
+                                    <p class="truncate text-sm text-muted">
+                                        {kb.description || $_('knowledgeBases.detail.noDescription', { default: 'No description provided.' })}
+                                    </p>
+                                    {#if kb.shared_by && !kb.is_owner}
+                                        <p class="truncate text-xs text-muted">
+                                            {$_('knowledgeBases.list.sharedBy', { values: { name: kb.shared_by }, default: `Shared by ${kb.shared_by}` })}
+                                        </p>
+                                    {/if}
+                                </td>
+                                <td class="{tableClass.td} hidden whitespace-nowrap text-muted tabular-nums md:table-cell">{formatDate(kb.created_at)}</td>
+                                <td class={tableClass.td}>
+                                    {#if kb.is_owner}
+                                        {#if kb.is_shared}
+                                            <Badge tone="success">{$_('knowledgeBases.list.shared', { default: 'Shared' })}</Badge>
+                                        {:else}
+                                            <Badge>{$_('knowledgeBases.list.private', { default: 'Private' })}</Badge>
+                                        {/if}
+                                    {:else}
+                                        <Badge>{$_('knowledgeBases.list.readOnly', { default: 'Read-Only' })}</Badge>
+                                    {/if}
+                                </td>
+                                <td class="{tableClass.td} whitespace-nowrap text-right">
+                                    <div class="flex items-center justify-end gap-1">
+                                        {#if kb.is_owner}
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onclick={() => handleToggleSharing(kb)}
+                                                title={kb.is_shared ? $_('knowledgeBases.list.makePrivate', { default: 'Make private' }) : $_('knowledgeBases.list.shareWithOrg', { default: 'Share with organization' })}
+                                            >
+                                                {kb.is_shared
+                                                    ? $_('knowledgeBases.list.unshareButton', { default: 'Unshare' })
+                                                    : $_('knowledgeBases.list.shareButton', { default: 'Share' })}
+                                            </Button>
+                                            <Button variant="ghost" size="sm" onclick={() => viewKnowledgeBase(kb.id)}>
+                                                {$_('knowledgeBases.list.editButton', { default: 'Edit' })}
+                                            </Button>
+                                            <Button variant="ghost" size="sm" onclick={() => handleDeleteKnowledgeBase(kb)}>
+                                                {$_('knowledgeBases.list.deleteButton', { default: 'Delete' })}
+                                            </Button>
+                                        {:else}
+                                            <Button variant="ghost" size="sm" onclick={() => viewKnowledgeBase(kb.id)}>
+                                                {$_('knowledgeBases.list.viewButton', { default: 'View' })}
+                                            </Button>
+                                        {/if}
+                                    </div>
+                                </td>
+                            </tr>
+                        {/each}
+                    </tbody>
+                </table>
+            </div>
+
+            {#if totalItems > 0}
+                <Pagination
+                    {currentPage}
+                    {totalPages}
+                    {totalItems}
+                    {itemsPerPage}
+                    itemsPerPageOptions={[5, 10, 25, 50]}
+                    on:pageChange={handlePageChange}
+                    on:itemsPerPageChange={handleItemsPerPageChange}
+                />
+            {/if}
         {/if}
     {/if}
-    
-    <!-- Create Knowledge Base Modal -->
-    <CreateKnowledgeBaseModal 
-        bind:this={createModal} 
-        on:created={handleKnowledgeBaseCreated}
-    />
 </div>
+
+<CreateKnowledgeBaseModal bind:this={createModal} on:created={handleKnowledgeBaseCreated} />
 
 <!-- Delete Confirmation Modal (rendered once, outside the loop) -->
 <ConfirmationModal

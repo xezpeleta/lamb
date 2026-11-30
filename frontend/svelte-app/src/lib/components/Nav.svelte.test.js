@@ -87,7 +87,7 @@ describe('the organization in the top bar', () => {
 
 	it('shows no organization to somebody who is not signed in', async () => {
 		render(Nav);
-		await screen.findByText('Learning Assistants');
+		await screen.findByText('LAMB');
 		expect(screen.queryByText('LAMB Tutorial University')).toBeNull();
 		expect(document.querySelector('[data-organization-name], [data-organization-switcher]')).toBeNull();
 		expect(user.fetchAndPopulateProfile).not.toHaveBeenCalled();

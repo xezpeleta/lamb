@@ -1,4 +1,39 @@
 {
+  "learningScenarios": {
+    "whatIs": "Què és un escenari d’aprenentatge?"
+  },
+  "orgAdmin": {
+    "managingOther": "No és la teva organització",
+    "lti": {
+      "deleteConfirm": "Vols eliminar la clau LTI de creador d’aquesta organització? El professorat ja no podrà obrir LAMB Creator des de l’LMS amb ella.",
+      "toggleSecret": "Mostra o amaga el secret"
+    },
+    "api": {
+      "showModels": "Mostra els models"
+    },
+    "users": {
+      "canShareFor": "Pot compartir: {name}",
+      "selectOne": "Selecciona {name}",
+      "selectAll": "Selecciona tots els usuaris"
+    },
+    "groups": {
+      "access": "Accés i costos",
+      "lms": "LMS",
+      "models": "Models i valors per defecte",
+      "assistants": "Assistents",
+      "people": "Persones",
+      "overview": "Resum"
+    },
+    "sectionsLabel": "Seccions de l’organització"
+  },
+  "agent": {
+    "history": {
+      "session": "Sessió"
+    }
+  },
+  "evaluaitor": {
+    "description": "Rúbriques per avaluar el treball de l’alumnat: les teves i les compartides com a plantilles."
+  },
   "app": {
     "title": "Interfície del Creador",
     "welcome": "Benvingut a la Interfície del Creador",
@@ -35,6 +70,9 @@
     "loginLink": "Inicia sessió"
   },
   "nav": {
+    "allOrganizations": "Totes les organitzacions…",
+    "managedOrganization": "Organització que estàs gestionant",
+    "groupPlatform": "Plataforma",
     "home": "Inici",
     "assistants": "Assistents",
     "settings": "Configuració",
@@ -44,7 +82,15 @@
     "admin": "Administració",
     "orgAdmin": "Admin Org",
     "sources": "Fonts de Coneixement",
-    "rubrics": "Rúbriques"
+    "rubrics": "Rúbriques",
+    "groupBuild": "Crear",
+    "groupTeach": "Ensenyar",
+    "groupManage": "Gestionar",
+    "organization": "Organització",
+    "system": "Sistema",
+    "openMenu": "Obre el menú",
+    "closeMenu": "Tanca el menú",
+    "menu": "Menú principal"
   },
   "assistants": {
     "title": "Assistents d'Aprenentatge",
@@ -79,6 +125,9 @@
     "errorConfig": "Error en carregar configuracio:",
     "initializingForm": "Inicialitzant formulari...",
     "form": {
+      "modelSection": {
+        "title": "Model i coneixement"
+      },
       "filters": {
         "title": "Filtres del prompt",
         "description": "S’aplica al prompt de sistema un sol cop, quan comença una conversa. Els valors es mantenen durant tota la conversa.",
@@ -183,6 +232,7 @@
         "configLocation": "Veure opcions de rubrica sota la seccio de Plantilla de Prompt"
       },
       "import": {
+        "hint": "Comença de zero o importa un assistent que hagis exportat abans.",
         "button": "Importar des de JSON",
         "error": "Error d'Importació",
         "success": "Dades de l'assistent importades amb èxit! Si us plau revisa i desa.",
@@ -293,6 +343,15 @@
       "unknownError": "Error al crear assistent: Error desconegut"
     },
     "detail": {
+      "overviewTab": "Resum",
+      "configureTab": "Configura",
+      "testTab": "Prova",
+      "testCasesTab": "Casos de prova",
+      "conversationsTab": "Converses",
+      "ltiHelp": "Crea una activitat d’eina externa al teu LMS i enganxa-hi aquests valors.",
+      "ltiSecretHint": "Demana el secret al teu administrador.",
+      "notPublishedHint": "Els estudiants no poden accedir a aquest assistent fins que el publiquis.",
+      "advanced": "Avançat",
       "propertiesTab": "Propietats",
       "editTab": "Editar",
       "shareTab": "Compartir",
@@ -310,6 +369,7 @@
       "configuration": "Configuració"
     },
     "sharing": {
+      "noAvailable": "No hi ha ningú més amb qui compartir.",
       "title": "Usuaris Compartits",
       "description": "Gestiona qui té accés a aquest assistent",
       "noShares": "Aquest assistent encara no s'ha compartit amb ningú.",
@@ -394,6 +454,49 @@
     "exporting": "Exportant..."
   },
   "knowledgeBases": {
+    "fileUpload": {
+      "optionalFileHelp": "Opcional: si se selecciona un fitxer, la ingesta es fa mitjançant la pujada del fitxer. Deixa-ho buit per a una ingesta directa.",
+      "noPlugins": "No hi ha connectors d’ingesta disponibles.",
+      "loadingPlugins": "Carregant els connectors d’ingesta...",
+      "controlsOptions": "controla opcions"
+    },
+    "detail": {
+      "jobModal": {
+        "retry": "Torna a provar la ingesta",
+        "cancelJob": "Cancel·la la tasca",
+        "outputArtifacts": "Artefactes de sortida",
+        "details": "Detalls",
+        "stage": "Etapa",
+        "processingLog": "Registre del processament",
+        "llmTime": "Temps total de l’LLM",
+        "llmCalls": "Crides a l’API de l’LLM",
+        "imagesExtracted": "Imatges extretes",
+        "chunkingStrategy": "Estratègia de fragmentació",
+        "chunks": "Fragments",
+        "contentLength": "Longitud del contingut",
+        "processingStatistics": "Estadístiques del processament",
+        "completed": "Completat",
+        "started": "Iniciat",
+        "duration": "Durada",
+        "created": "Creat",
+        "documentsCreated": "Documents creats",
+        "jobId": "ID de la tasca",
+        "processingDetails": "Detalls del processament",
+        "plugin": "Connector",
+        "contentType": "Tipus de contingut",
+        "size": "Mida",
+        "filename": "Nom del fitxer",
+        "fileInformation": "Informació del fitxer",
+        "showTechnical": "Mostra els detalls tècnics",
+        "errorDetails": "Detalls de l’error",
+        "progress": "Progrés"
+      },
+      "statusUnknown": "Desconegut",
+      "loadingShort": "Carregant...",
+      "statusDetailsHint": "Fes clic per veure’n els detalls",
+      "filesCount": "fitxers",
+      "loadingStatus": "Carregant l’estat..."
+    },
     "title": "Bases de Coneixement",
     "pageTitle": "Bases de Coneixement",
     "pageDescription": "Gestiona les teves bases de coneixement per utilitzar amb assistents d'aprenentatge.",
@@ -471,6 +574,10 @@
       "nameTooLong": "El nom ha de tenir menys de 50 caràcters"
     },
     "list": {
+      "unshareButton": "Deixa de compartir",
+      "shareButton": "Comparteix",
+      "clearSearch": "Esborra la cerca",
+      "noMatches": "Cap base de coneixement coincideix amb la teva cerca",
       "title": "Bases de Coneixement",
       "createButton": "Crear Base de Coneixement",
       "loading": "Carregant bases de coneixement...",
@@ -520,12 +627,20 @@
     "pageN": "Pàgina {page}"
   },
   "rubrics": {
+    "deleteModal": {
+      "confirmation": "Segur que vols eliminar la rúbrica \"{name}\"? Aquesta acció no es pot desfer.",
+      "title": "Elimina la rúbrica"
+    },
+    "totalItems": "rúbriques",
+    "of": "de",
+    "showingFiltered": "Mostrant",
     "title": "Avaluador",
     "subtitle": "Rúbriques Educatives",
     "myRubrics": "Les Meves Rúbriques",
     "templates": "Plantilles",
     "createRubric": "Crear Rúbrica",
     "form": {
+      "levelScore": "Puntuació",
       "createTitle": "Crear Nova Rúbrica",
       "editTitle": "Editar Rúbrica",
       "description": "Defineix els teus criteris d'avaluació i nivells de rendiment",
@@ -617,6 +732,7 @@
       "gradeLevelPlaceholder": "ex., 6-8, 9-12, K-2, Educació d'Adults"
     },
     "aiChat": {
+      "send": "Envia",
       "title": "Assistent IA",
       "thinking": "Pensant...",
       "clear": "Netejar",
@@ -635,6 +751,11 @@
     }
   },
   "promptTemplates": {
+    "promptsSection": "Prompts",
+    "detailsSection": "Detalls",
+    "actions": "Accions",
+    "select": "Selecciona",
+    "selected": "seleccionades",
     "title": "Plantilles de Prompt",
     "description": "Crea i gestiona plantilles de prompt reutilitzables per als teus assistents",
     "myTemplates": "Les Meves Plantilles",
@@ -670,13 +791,34 @@
     }
   },
   "admin": {
+    "descriptions": {
+      "userDetail": "El que té aquest usuari i el que s’ha compartit amb ell.",
+      "ltiSettings": "Com es connecten a LAMB les plataformes d’aprenentatge com Moodle.",
+      "organizations": "Cada organització té els seus propis usuaris, assistents i configuració.",
+      "users": "Tots els comptes de la plataforma: crea usuaris, restableix contrasenyes, activa o desactiva l’accés.",
+      "dashboard": "Resum de les estadístiques de la teva plataforma LAMB."
+    },
+    "sectionsLabel": "Seccions del sistema",
     "tabs": {
+      "ltiSettings": "Configuració LTI",
       "dashboard": "Panell de Control",
       "users": "Gestió d'Usuaris",
       "organizations": "Organitzacions",
       "costManagement": "Gestió de Costos"
     },
     "dashboard": {
+      "loadStats": "Carrega les estadístiques",
+      "refreshStats": "Actualitza les estadístiques",
+      "manageOrganizations": "Gestiona les organitzacions",
+      "manageUsers": "Gestiona els usuaris",
+      "tryAgain": "Torna-ho a provar",
+      "loadingStats": "Carregant les estadístiques del sistema...",
+      "drafts": "esborranys",
+      "endUsers": "usuaris finals",
+      "creators": "creadors",
+      "inactive": "inactius",
+      "disabled": "desactivats",
+      "active": "actius",
       "title": "Panell d'Administració",
       "welcome": "Benvingut a l'àrea d'administració. Utilitza les pestanyes de dalt per navegar."
     },
@@ -720,6 +862,7 @@
         "cannotDisableSelf": "No pots deshabilitar el teu propi compte"
       },
       "bulkActions": {
+        "label": "Accions per als usuaris seleccionats",
         "selected": "{count} usuari seleccionat",
         "selectedPlural": "{count} usuaris seleccionats",
         "disableSelected": "Deshabilitar Seleccionats",
@@ -778,6 +921,8 @@
       }
     },
     "organizations": {
+      "noMatch": "Cap organització coincideix amb la teva cerca.",
+      "searchPlaceholder": "Cerca organitzacions...",
       "title": "Gestió d'Organitzacions",
       "loading": "Carregant organitzacions...",
       "errorTitle": "Error:",
@@ -911,6 +1056,8 @@
       "createRubric": "Crear Rúbrica",
       "createTemplate": "Crear Plantilla",
       "manageAssistants": "Gestionar Assistents",
+      "draft": "Esborrany",
+      "noAssistants": "Encara no tens assistents.",
       "orgRole": {
         "owner": "Propietari",
         "admin": "Administrador",
@@ -936,6 +1083,8 @@
     }
   },
   "libraries": {
+    "itemCount": "{count} elements",
+    "searchPlaceholder": "Cerca biblioteques...",
     "title": "Biblioteques",
     "pageTitle": "Biblioteques",
     "pageDescription": "Gestiona les teves biblioteques de documents.",
@@ -985,6 +1134,8 @@
       "empty": "Sense elements. Puja un fitxer o importa contingut per començar."
     },
     "sharing": {
+      "makePrivate": "Fes-la privada",
+      "shareWithOrg": "Comparteix amb l’organització",
       "label": "Compartir",
       "shared": "Compartida",
       "private": "Privada"

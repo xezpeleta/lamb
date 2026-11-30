@@ -1,10 +1,11 @@
 <script>
 	import { createSession } from '$lib/services/aacService';
 	import { showSession, sidebarBusy } from '$lib/stores/aacStore.svelte';
-	import { _ } from 'svelte-i18n';
+	import { Button, Icon, Spinner } from '$lib/ui';
 
+	// `icon` is still accepted for callers that pass it; the button always shows the LEGATUS mark.
 	/** @type {{ skill: string, context?: Record<string, string>, label?: string, icon?: string, assistantId?: number|null, language?: string, onSessionCreated?: (session: {id: string, title: string, firstMessage: string}) => void }} */
-	let { skill, context = {}, label = '', icon = '🤖', assistantId = null, language = 'English', onSessionCreated = () => {} } = $props();
+	let { skill, context = {}, label = '', icon = '', assistantId = null, language = 'English', onSessionCreated = () => {} } = $props();
 
 	/** @type {boolean} */
 	let launching = $state(false);
@@ -36,22 +37,16 @@
 	}
 </script>
 
-<button
-	onclick={launch}
-	disabled={launching || $sidebarBusy}
-	class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium
-		   bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200
-		   disabled:opacity-50 disabled:cursor-wait transition-colors"
->
+<Button variant="ai" class="focus-visible:outline-ai! disabled:cursor-wait" onclick={launch} disabled={launching || $sidebarBusy}>
 	{#if launching}
-		<span class="animate-spin">⏳</span>
+		<Spinner />
 		<span>Starting...</span>
 	{:else}
-		<span>{icon}</span>
+		<Icon name="spark" size={16} />
 		<span>{label || skill}</span>
 	{/if}
-</button>
+</Button>
 
 {#if error}
-	<p class="text-xs text-red-500 mt-1">{error}</p>
+	<p role="alert" class="mt-1 text-xs text-danger">{error}</p>
 {/if}

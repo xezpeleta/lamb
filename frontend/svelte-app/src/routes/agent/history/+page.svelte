@@ -5,6 +5,8 @@
     import { openTab } from '$lib/stores/aacStore.svelte';
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
     import { goto } from '$app/navigation';
+    import { base } from '$app/paths';
+    import { Button, Icon, PageHeader, Segmented, Spinner, inputClass, tableClass } from '$lib/ui';
 
     /** @type {Array<any>} */
     let sessions = $state([]);
@@ -65,21 +67,9 @@
         return `${dateStr} ${time}`;
     }
 
-    function skillIcon(skillId) {
-        const icons = {
-            'about-lamb': '🤖',
-            'create-assistant': '➕',
-            'improve-assistant': '✨',
-            'explain-assistant': '🔍',
-            'test-and-evaluate': '🧪',
-            'test-lti-tools': '🔗',
-        };
-        return icons[skillId] || '💬';
-    }
-
     async function resumeSession(s) {
         openTab(s.id, s.title || 'Session', s.assistant_id, s.skill_id);
-        await goto(`/agent?session=${s.id}`);
+        await goto(`${base}/agent?session=${s.id}`);
     }
 
     async function removeSession(s) {
@@ -108,90 +98,68 @@
     }
 </script>
 
-<div class="max-w-6xl mx-auto px-4 py-6">
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-3xl font-bold text-brand">
-            {$_('agent.history.title', { default: 'LAMB LEGATUS sessions' })}
-        </h1>
-        <a href="/agent" class="text-sm text-blue-600 hover:text-blue-800">
-            &larr; {$_('agent.history.backToAgent', { default: 'Back to LAMB LEGATUS' })}
-        </a>
-    </div>
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
+    <PageHeader title={$_('agent.history.title', { default: 'LAMB LEGATUS sessions' })}>
+        {#snippet actions()}
+            <Button variant="ai" class="focus-visible:outline-ai!" href="{base}/agent"><Icon name="spark" size={16} />{$_('agent.history.backToAgent', { default: 'Back to LAMB LEGATUS' })}</Button>
+        {/snippet}
+    </PageHeader>
 
-    <!-- Filters -->
-    <div class="flex flex-wrap gap-3 mb-4">
-        <div class="flex rounded-md border border-gray-300 text-sm overflow-hidden">
-            {#each [['all', 'All'], ['today', 'Today'], ['active', 'Active'], ['errors', 'Errors']] as [val, label]}
-                <button
-                    onclick={() => filter = val}
-                    class="px-3 py-1.5 {filter === val ? 'bg-brand text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}"
-                >{label}</button>
-            {/each}
-        </div>
-        <select
-            bind:value={skillFilter}
-            class="text-sm border border-gray-300 rounded-md px-2 py-1.5"
-        >
+    <div class="flex flex-wrap items-center gap-3">
+        <Segmented label="Filter sessions" bind:value={filter} options={[{ id: 'all', label: 'All' }, { id: 'today', label: 'Today' }, { id: 'active', label: 'Active' }, { id: 'errors', label: 'Errors' }]} />
+        <select bind:value={skillFilter} aria-label="Skill" class="{inputClass} w-auto! pr-8">
             <option value="">All skills</option>
             {#each uniqueSkills() as sk}
                 <option value={sk}>{sk}</option>
             {/each}
         </select>
-        <input
-            type="text"
-            bind:value={search}
-            placeholder="Search titles..."
-            class="text-sm border border-gray-300 rounded-md px-3 py-1.5 w-48"
-        >
+        <input type="text" bind:value={search} placeholder="Search titles..." aria-label="Search titles" class="{inputClass} w-56! max-w-full">
     </div>
 
-    <!-- Sessions table -->
     {#if loading}
-        <div class="text-center py-12 text-gray-400">Loading sessions...</div>
+        <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />Loading sessions...</p>
     {:else}
         {@const filtered = filteredSessions()}
-        <div class="text-sm text-gray-500 mb-2">{filtered.length} sessions</div>
-        <div class="bg-white shadow rounded-lg border border-gray-200 overflow-hidden">
-            <table class="w-full text-sm">
+        <p class="text-sm text-muted tabular-nums"><span class="font-semibold text-ink">{filtered.length}</span> sessions</p>
+        <div class={tableClass.wrap}>
+            <table class={tableClass.table}>
                 <thead>
-                    <tr class="border-b text-left text-xs text-gray-500 uppercase tracking-wider bg-gray-50">
-                        <th class="px-4 py-3"></th>
-                        <th class="px-4 py-3">Title</th>
-                        <th class="px-4 py-3">Skill</th>
-                        <th class="px-4 py-3 text-center">Turns</th>
-                        <th class="px-4 py-3 text-center">Tools</th>
-                        <th class="px-4 py-3 text-center">Errors</th>
-                        <th class="px-4 py-3">Updated</th>
-                        <th class="px-4 py-3">Actions</th>
+                    <tr>
+                        <th class={tableClass.th}>Title</th>
+                        <th class={tableClass.th}>Skill</th>
+                        <th class="{tableClass.th} text-right">Turns</th>
+                        <th class="{tableClass.th} text-right">Tools</th>
+                        <th class="{tableClass.th} text-right">Errors</th>
+                        <th class={tableClass.th}>Updated</th>
+                        <th class={tableClass.th}><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {#each filtered as s}
-                        <tr class="border-b border-gray-100 hover:bg-gray-50">
-                            <td class="px-4 py-3 text-lg">{skillIcon(s.skill_id)}</td>
-                            <td class="px-4 py-3 font-medium text-gray-900">
-                                <a href="/agent/history/{s.id}" class="hover:text-brand hover:underline">
+                        <tr class={tableClass.tr}>
+                            <td class={tableClass.td}>
+                                <a href="{base}/agent/history/{s.id}" class="font-semibold text-ink hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
                                     {s.title || s.id.slice(0, 8)}
                                 </a>
                             </td>
-                            <td class="px-4 py-3 text-gray-600">{s.skill_id || '-'}</td>
-                            <td class="px-4 py-3 text-center text-gray-600">{s.turn_count || 0}</td>
-                            <td class="px-4 py-3 text-center text-gray-600">{s.tool_calls || 0}</td>
-                            <td class="px-4 py-3 text-center {(s.tool_errors || 0) > 0 ? 'text-red-600 font-semibold' : 'text-gray-400'}">{s.tool_errors || 0}</td>
-                            <td class="px-4 py-3 text-gray-500 text-xs">{formatDate(s.updated_at)}</td>
-                            <td class="px-4 py-3">
-                                <div class="flex gap-2">
+                            <td class="{tableClass.td} font-mono text-xs whitespace-nowrap text-muted">{s.skill_id || '-'}</td>
+                            <td class="{tableClass.td} text-right text-muted tabular-nums">{s.turn_count || 0}</td>
+                            <td class="{tableClass.td} text-right text-muted tabular-nums">{s.tool_calls || 0}</td>
+                            <td class="{tableClass.td} text-right tabular-nums {(s.tool_errors || 0) > 0 ? 'font-semibold text-danger' : 'text-muted'}">{s.tool_errors || 0}</td>
+                            <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{formatDate(s.updated_at)}</td>
+                            <td class="{tableClass.td} text-right">
+                                <div class="flex justify-end gap-1">
                                     {#if s.status === 'active'}
-                                        <button onclick={() => resumeSession(s)} class="text-xs text-blue-600 hover:text-blue-800 font-medium">Resume</button>
+                                        <Button size="sm" onclick={() => resumeSession(s)}>Resume</Button>
                                     {/if}
-                                    <a href="/agent/history/{s.id}" class="text-xs text-gray-600 hover:text-gray-800">Review</a>
-                                    <button onclick={() => removeSession(s)} class="text-xs text-red-500 hover:text-red-700">Delete</button>
+                                    <Button size="sm" variant="ghost" href="{base}/agent/history/{s.id}">Review</Button>
+                                    <Button size="sm" variant="ghost" onclick={() => removeSession(s)}>Delete</Button>
                                 </div>
                             </td>
                         </tr>
                     {/each}
                     {#if filtered.length === 0}
-                        <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400 italic">No sessions match your filters.</td></tr>
+                        <tr class="border-t border-line"><td colspan="7" class="px-4 py-8 text-center text-sm text-muted">No sessions match your filters.</td></tr>
                     {/if}
                 </tbody>
             </table>

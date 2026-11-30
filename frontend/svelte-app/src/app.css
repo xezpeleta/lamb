@@ -1,9 +1,41 @@
+@import '@fontsource-variable/instrument-sans';
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 
-/* LAMB Brand Colors */
-@theme {
+/*
+ * LAMB design tokens. New code uses these names (bg-surface, text-muted, border-line, ...)
+ * and never a raw hex or a gray-* utility. Light values only for now: dark mode comes once
+ * every screen is built from tokens.
+ */
+@theme static {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Neutrals, biased slightly toward the accent */
+  --color-canvas: #f4f6f4;
+  --color-surface: #ffffff;
+  --color-sunken: #ecefec;
+  --color-line: #dde2dd;
+  --color-ink: #18201d;
+  --color-muted: #5c6763;
+
+  /* One accent: primary action, active navigation, links */
+  --color-accent: #0f6e5c;
+  --color-accent-hover: #0b5a4b;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #dff0ea;
+
+  /* Reserved for LAMB LEGATUS and anything it generates */
+  --color-ai: #6b4ee6;
+  --color-ai-soft: #ece8fd;
+
+  /* Status only */
+  --color-warn: #b45309;
+  --color-warn-soft: #fbebd3;
+  --color-danger: #b42318;
+  --color-danger-soft: #fbe4e1;
+
+  /* Previous brand colours, still used by screens that have not been rebuilt */
   --color-brand: #2271b3;
   --color-brand-hover: #195a91;
 }

@@ -6,6 +6,7 @@
     import { _, locale } from '$lib/i18n';
     import { apiFetch } from '$lib/services/apiClient';
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
+    import { Alert, Badge, Button, Field, Spinner, inputClass, tableClass } from '$lib/ui';
 
     /** @type {{ org?: string | null }} */
     let { org = null } = $props();
@@ -37,13 +38,8 @@
     let confirmRestore = $state(false);
 
     const LABEL_LIMIT = 120;
-    /** @type {Record<string, string>} */
-    const statusClasses = {
-        active: 'bg-green-100 text-green-800',
-        disabled: 'bg-red-100 text-red-800',
-        expired: 'bg-yellow-100 text-yellow-800',
-        used_up: 'bg-yellow-100 text-yellow-800'
-    };
+    /** @type {Record<string, 'success' | 'neutral' | 'warn'>} */
+    const statusTones = { active: 'success', disabled: 'neutral', expired: 'warn', used_up: 'warn' };
 
     let dateFormat = $derived(new Intl.DateTimeFormat($locale || 'en', { dateStyle: 'medium' }));
     let overLimit = $derived(draft.length > textLimit);
@@ -226,79 +222,58 @@
         else draft = '';
     }
 </script>
-
-<section class="mt-6 bg-white overflow-hidden shadow rounded-lg" aria-labelledby="creator-codes-title" data-creator-codes>
-    <div class="px-4 py-5 sm:p-6">
-        <h3 id="creator-codes-title" class="text-lg leading-6 font-medium text-gray-900 mb-4">{$_('creatorCodes.title')}</h3>
-        <p class="text-sm text-gray-600 mb-2">{$_('creatorCodes.intro')}</p>
+<section class="max-w-3xl rounded-xl border border-line bg-surface" aria-labelledby="creator-codes-title" data-creator-codes>
+    <div class="px-5 pt-4">
+        <h2 id="creator-codes-title" class="text-sm font-bold text-ink">{$_('creatorCodes.title')}</h2>
+        <p class="mt-1 text-sm text-muted">{$_('creatorCodes.intro')}</p>
         {#if codesAvailable}
-            <p class="text-sm text-gray-500 mb-4">{$_('creatorCodes.separate')}</p>
+            <p class="mt-1 text-sm text-muted">{$_('creatorCodes.separate')}</p>
         {/if}
+    </div>
 
-        {#if loading}
-            <div class="flex items-center justify-center py-8">
-                <div class="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-brand mr-3"></div>
-                <span class="text-gray-500">{$_('creatorCodes.loading')}</span>
-            </div>
-        {:else if loadError}
-            <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-                <span class="block sm:inline">{loadError}</span>
-            </div>
-        {:else}
-            {#if codesAvailable}
+    {#if loading}
+        <p class="flex items-center justify-center gap-2 px-5 py-10 text-sm text-muted"><Spinner />{$_('creatorCodes.loading')}</p>
+    {:else if loadError}
+        <div class="px-5 py-4"><Alert tone="danger">{loadError}</Alert></div>
+    {:else}
+        {#if codesAvailable}
+            <div class="flex flex-col gap-4 py-4">
                 {#if codesError}
-                    <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-                        <span class="block sm:inline">{codesError}</span>
-                    </div>
+                    <div class="px-5"><Alert tone="danger">{codesError}</Alert></div>
                 {/if}
                 {#if codesNotice}
-                    <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="status">
-                        <span class="block sm:inline">{codesNotice}</span>
-                    </div>
+                    <div class="px-5"><Alert tone="success">{codesNotice}</Alert></div>
                 {/if}
 
                 {#if codes.length === 0}
-                    <p class="text-sm text-gray-500 italic" data-creator-codes-empty>{$_('creatorCodes.list.empty')}</p>
+                    <p class="px-5 text-sm text-muted" data-creator-codes-empty>{$_('creatorCodes.list.empty')}</p>
                 {:else}
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
+                    <div class="overflow-x-auto border-y border-line">
+                        <table class={tableClass.table}>
+                            <thead>
                                 <tr>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{$_('creatorCodes.list.label')}</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{$_('creatorCodes.list.code')}</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{$_('creatorCodes.list.status')}</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{$_('creatorCodes.list.uses')}</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{$_('creatorCodes.list.expires')}</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{$_('creatorCodes.list.actions')}</th>
+                                    <th scope="col" class="{tableClass.th} pl-5">{$_('creatorCodes.list.label')}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.code')}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.status')}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.uses')}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('creatorCodes.list.expires')}</th>
+                                    <th scope="col" class="{tableClass.th} pr-5 text-right">{$_('creatorCodes.list.actions')}</th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
+                            <tbody>
                                 {#each codes as code (code.id)}
-                                    <tr class="hover:bg-gray-50" data-creator-code={code.id}>
-                                        <td class="px-4 py-3 text-sm {code.label ? 'font-medium text-gray-900' : 'text-gray-400'}">
-                                            {code.label || $_('creatorCodes.list.noLabel')}
+                                    <tr class={tableClass.tr} data-creator-code={code.id}>
+                                        <td class="{tableClass.td} pl-5 {code.label ? 'font-semibold' : 'text-muted'}">{code.label || $_('creatorCodes.list.noLabel')}</td>
+                                        <td class="{tableClass.td} whitespace-nowrap"><code class="font-mono text-xs">…{code.hint}</code></td>
+                                        <td class="{tableClass.td} whitespace-nowrap">
+                                            <Badge tone={statusTones[code.status] || 'neutral'}>{statusTones[code.status] ? $_(`creatorCodes.status.${code.status}`) : code.status}</Badge>
                                         </td>
-                                        <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap"><code class="bg-gray-100 px-1 rounded font-mono">…{code.hint}</code></td>
-                                        <td class="px-4 py-3 whitespace-nowrap">
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {statusClasses[code.status] || 'bg-gray-100 text-gray-800'}">
-                                                {statusClasses[code.status] ? $_(`creatorCodes.status.${code.status}`) : code.status}
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
-                                            {#if code.max_uses === null || code.max_uses === undefined}{code.use_count}{:else}{code.use_count} / {code.max_uses}{/if}
-                                        </td>
-                                        <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
-                                            {code.expires_at ? dateFormat.format(new Date(code.expires_at * 1000)) : $_('creatorCodes.list.noExpiry')}
-                                        </td>
-                                        <td class="px-4 py-3 text-sm whitespace-nowrap">
-                                            <button
-                                                type="button"
-                                                class="text-sm font-medium disabled:opacity-50 {code.enabled ? 'text-red-600 hover:text-red-800' : 'text-green-600 hover:text-green-800'}"
-                                                onclick={() => toggleCode(code)}
-                                                disabled={togglingId === code.id}
-                                            >
+                                        <td class="{tableClass.td} whitespace-nowrap tabular-nums">{#if code.max_uses === null || code.max_uses === undefined}{code.use_count}{:else}{code.use_count} / {code.max_uses}{/if}</td>
+                                        <td class="{tableClass.td} whitespace-nowrap text-muted">{code.expires_at ? dateFormat.format(new Date(code.expires_at * 1000)) : $_('creatorCodes.list.noExpiry')}</td>
+                                        <td class="{tableClass.td} pr-5 text-right whitespace-nowrap">
+                                            <Button size="sm" variant="ghost" onclick={() => toggleCode(code)} disabled={togglingId === code.id}>
                                                 {code.enabled ? $_('creatorCodes.list.disable') : $_('creatorCodes.list.enable')}
-                                            </button>
+                                            </Button>
                                         </td>
                                     </tr>
                                 {/each}
@@ -309,145 +284,78 @@
 
                 {#if created}
                     <!-- The only moment the code exists in clear: it stays until the admin says it is saved. -->
-                    <div class="mt-6 p-4 bg-green-50 border-2 border-green-400 rounded-lg" aria-live="polite" data-new-creator-code>
-                        <h4 class="text-sm font-medium text-green-900 mb-2">
+                    <div class="mx-5 flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4" aria-live="polite" data-new-creator-code>
+                        <h3 class="text-sm font-semibold text-ink">
                             {$_('creatorCodes.created.title')}{#if created.label}: {created.label}{/if}
-                        </h4>
-                        <code class="block select-all break-all bg-white border border-green-300 rounded px-4 py-3 font-mono text-2xl font-bold tracking-wider text-gray-900" data-new-creator-code-value>{created.code}</code>
-                        <div class="mt-3 p-3 bg-yellow-50 border-l-4 border-yellow-400 rounded">
-                            <p class="text-sm text-yellow-800"><strong>{$_('creatorCodes.created.warning')}</strong></p>
-                        </div>
-                        <div class="mt-3 flex flex-wrap items-center gap-3">
-                            <button
-                                type="button"
-                                class="bg-brand hover:bg-brand-hover text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                                onclick={copyCode}
-                            >
-                                {copied ? $_('creatorCodes.created.copied') : $_('creatorCodes.created.copy')}
-                            </button>
-                            <button
-                                type="button"
-                                class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                                onclick={dismissCode}
-                            >
-                                {$_('creatorCodes.created.dismiss')}
-                            </button>
-                            {#if copyFailed}<span class="text-sm text-red-700" role="alert">{$_('creatorCodes.created.copyFailed')}</span>{/if}
+                        </h3>
+                        <code class="block rounded-lg border border-line bg-surface px-4 py-3 font-mono text-2xl font-bold tracking-wider break-all text-ink select-all" data-new-creator-code-value>{created.code}</code>
+                        <p class="text-sm text-warn"><strong>{$_('creatorCodes.created.warning')}</strong></p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button onclick={copyCode}>{copied ? $_('creatorCodes.created.copied') : $_('creatorCodes.created.copy')}</Button>
+                            <Button variant="ghost" onclick={dismissCode}>{$_('creatorCodes.created.dismiss')}</Button>
+                            {#if copyFailed}<span class="text-sm text-danger" role="alert">{$_('creatorCodes.created.copyFailed')}</span>{/if}
                         </div>
                     </div>
                 {:else}
-                    <form class="mt-6 p-4 bg-gray-50 rounded-lg" onsubmit={createCode} data-new-creator-code-form>
-                        <h4 class="text-sm font-medium text-gray-700 mb-3">{$_('creatorCodes.form.title')}</h4>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <label for="creator-code-label" class="block text-sm font-medium text-gray-700">{$_('creatorCodes.form.label')}</label>
-                                <input
-                                    id="creator-code-label"
-                                    type="text"
-                                    autocomplete="off"
-                                    maxlength={LABEL_LIMIT}
-                                    bind:value={form.label}
-                                    placeholder={$_('creatorCodes.form.labelPlaceholder')}
-                                    class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand focus:border-brand sm:text-sm"
-                                >
-                                <p class="mt-1 text-xs text-gray-500">{$_('creatorCodes.form.labelHint')}</p>
-                            </div>
-                            <div>
-                                <label for="creator-code-expires" class="block text-sm font-medium text-gray-700">{$_('creatorCodes.form.expires')}</label>
-                                <input
-                                    id="creator-code-expires"
-                                    type="date"
-                                    min={today}
-                                    bind:value={form.expires}
-                                    class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand focus:border-brand sm:text-sm"
-                                >
-                                <p class="mt-1 text-xs text-gray-500">{$_('creatorCodes.form.expiresHint')}</p>
-                            </div>
-                            <div>
-                                <label for="creator-code-max-uses" class="block text-sm font-medium text-gray-700">{$_('creatorCodes.form.maxUses')}</label>
-                                <input
-                                    id="creator-code-max-uses"
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    bind:value={form.maxUses}
-                                    class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-brand focus:border-brand sm:text-sm"
-                                >
-                                <p class="mt-1 text-xs text-gray-500">{$_('creatorCodes.form.maxUsesHint')}</p>
-                            </div>
+                    <form class="flex flex-col gap-3 px-5" onsubmit={createCode} data-new-creator-code-form>
+                        <h3 class="text-sm font-semibold text-ink">{$_('creatorCodes.form.title')}</h3>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <Field id="creator-code-label" label={$_('creatorCodes.form.label')} help={$_('creatorCodes.form.labelHint')}>
+                                <input id="creator-code-label" type="text" autocomplete="off" maxlength={LABEL_LIMIT} bind:value={form.label} placeholder={$_('creatorCodes.form.labelPlaceholder')} class={inputClass} />
+                            </Field>
+                            <Field id="creator-code-expires" label={$_('creatorCodes.form.expires')} help={$_('creatorCodes.form.expiresHint')}>
+                                <input id="creator-code-expires" type="date" min={today} bind:value={form.expires} class={inputClass} />
+                            </Field>
+                            <Field id="creator-code-max-uses" label={$_('creatorCodes.form.maxUses')} help={$_('creatorCodes.form.maxUsesHint')}>
+                                <input id="creator-code-max-uses" type="number" min="1" step="1" bind:value={form.maxUses} class={inputClass} />
+                            </Field>
                         </div>
-                        <button
-                            type="submit"
-                            class="mt-4 bg-brand hover:bg-brand-hover text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline disabled:opacity-50"
-                            disabled={creating}
-                        >
-                            {creating ? $_('creatorCodes.form.creating') : $_('creatorCodes.form.create')}
-                        </button>
+                        <div>
+                            <Button type="submit" disabled={creating}>{creating ? $_('creatorCodes.form.creating') : $_('creatorCodes.form.create')}</Button>
+                        </div>
                     </form>
                 {/if}
-            {:else}
-                <div class="p-4 bg-blue-50 border-l-4 border-blue-400 rounded" data-creator-codes-system>
-                    <p class="text-sm text-blue-800">{$_('creatorCodes.text.systemNote')}</p>
+            </div>
+        {:else}
+            <p class="px-5 py-4 text-sm text-muted" data-creator-codes-system>{$_('creatorCodes.text.systemNote')}</p>
+        {/if}
+
+        <form class="flex flex-col gap-3 border-t border-line px-5 py-4" onsubmit={submitText} data-creator-codes-text>
+            <div>
+                <h3 class="text-sm font-bold text-ink">{$_('creatorCodes.text.title')}</h3>
+                <p class="mt-1 text-sm text-muted">{$_('creatorCodes.text.intro')}</p>
+            </div>
+
+            {#if textError}
+                <Alert tone="danger">{textError}</Alert>
+            {/if}
+            {#if textNotice}
+                <Alert tone="success">{textNotice}</Alert>
+            {/if}
+
+            {#if !pageText}
+                <div class="rounded-lg bg-canvas px-4 py-3" data-creator-codes-default-text>
+                    <p class="text-xs font-semibold text-muted">{$_('creatorCodes.text.usingDefault')}</p>
+                    <p class="mt-1 text-sm whitespace-pre-line text-ink">{effectiveText}</p>
                 </div>
             {/if}
 
-            <form class="mt-6 pt-6 border-t border-gray-200" onsubmit={submitText} data-creator-codes-text>
-                <h4 class="text-base font-medium text-gray-900 mb-2">{$_('creatorCodes.text.title')}</h4>
-                <p class="text-sm text-gray-600 mb-4">{$_('creatorCodes.text.intro')}</p>
+            <div class="flex flex-col gap-1.5">
+                <label for="creator-codes-page-text" class="text-sm font-semibold text-ink">{$_('creatorCodes.text.label')}</label>
+                <textarea id="creator-codes-page-text" rows="6" maxlength={textLimit} bind:value={draft} aria-describedby="creator-codes-page-text-counter" class={inputClass}></textarea>
+                <p id="creator-codes-page-text-counter" class="text-right text-xs tabular-nums {overLimit ? 'font-semibold text-danger' : 'text-muted'}">{$_('creatorCodes.text.counter', { values: { count: draft.length, limit: textLimit } })}</p>
+            </div>
 
-                {#if textError}
-                    <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-                        <span class="block sm:inline">{textError}</span>
-                    </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button type="submit" disabled={!textChanged || overLimit || savingText}>
+                    {savingText ? $_('creatorCodes.text.saving') : $_('creatorCodes.text.save')}
+                </Button>
+                {#if pageText}
+                    <Button variant="ghost" onclick={() => { confirmRestore = true; }} disabled={savingText}>{$_('creatorCodes.text.restore')}</Button>
                 {/if}
-                {#if textNotice}
-                    <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="status">
-                        <span class="block sm:inline">{textNotice}</span>
-                    </div>
-                {/if}
-
-                {#if !pageText}
-                    <div class="mb-4 p-4 bg-gray-50 rounded-lg" data-creator-codes-default-text>
-                        <p class="text-sm font-medium text-gray-700 mb-2">{$_('creatorCodes.text.usingDefault')}</p>
-                        <p class="text-sm text-gray-600 whitespace-pre-line">{effectiveText}</p>
-                    </div>
-                {/if}
-
-                <label for="creator-codes-page-text" class="block text-sm font-medium text-gray-700">{$_('creatorCodes.text.label')}</label>
-                <textarea
-                    id="creator-codes-page-text"
-                    rows="6"
-                    maxlength={textLimit}
-                    bind:value={draft}
-                    aria-describedby="creator-codes-page-text-counter"
-                    class="text-sm mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 shadow-sm focus:outline-none focus:ring-brand focus:border-brand"
-                ></textarea>
-                <p id="creator-codes-page-text-counter" class="mt-1 text-xs text-right {overLimit ? 'text-red-600 font-semibold' : 'text-gray-500'}">
-                    {$_('creatorCodes.text.counter', { values: { count: draft.length, limit: textLimit } })}
-                </p>
-
-                <div class="mt-3 flex flex-wrap items-center gap-3">
-                    <button
-                        type="submit"
-                        class="bg-brand hover:bg-brand-hover text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline disabled:opacity-50"
-                        disabled={!textChanged || overLimit || savingText}
-                    >
-                        {savingText ? $_('creatorCodes.text.saving') : $_('creatorCodes.text.save')}
-                    </button>
-                    {#if pageText}
-                        <button
-                            type="button"
-                            class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded focus:outline-none focus:shadow-outline disabled:opacity-50"
-                            onclick={() => { confirmRestore = true; }}
-                            disabled={savingText}
-                        >
-                            {$_('creatorCodes.text.restore')}
-                        </button>
-                    {/if}
-                </div>
-            </form>
-        {/if}
-    </div>
+            </div>
+        </form>
+    {/if}
 </section>
 
 <ConfirmationModal

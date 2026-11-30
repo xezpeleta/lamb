@@ -3,6 +3,7 @@
     import { _ } from '$lib/i18n';
     import { createKnowledgeBase } from '$lib/services/knowledgeBaseService';
     import { sanitizeName } from '$lib/utils/nameSanitizer';
+    import { Alert, Button, Dialog, Field, Spinner, inputClass } from '$lib/ui';
 
     const dispatch = createEventDispatcher();
     
@@ -103,154 +104,66 @@
             isSubmitting = false;
         }
     }
-    
-    /**
-     * Handle keyboard events
-     * @param {KeyboardEvent} event - The keyboard event
-     */
-    function handleKeydown(event) {
-        // Close on escape key
-        if (event.key === 'Escape') {
-            close();
-        }
-    }
-    
-    // Handle click on backdrop
-    function handleBackdropClick() {
-        close();
-    }
-    
-    /**
-     * Prevent click event propagation
-     * @param {MouseEvent} event - The mouse event
-     */
-    function handleModalClick(event) {
-        event.stopPropagation();
-    }
 </script>
 
-<!-- Modal backdrop -->
-{#if isOpen}
-<div class="fixed inset-0 z-40 overflow-y-auto">
-    <!-- Overlay -->
-    <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" 
-         onclick={handleBackdropClick} 
-         aria-hidden="true">
-    </div>
-    
-    <!-- Modal dialog -->
-    <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="relative bg-white rounded-lg shadow-xl max-w-lg w-full mx-auto p-6"
-             onclick={handleModalClick}
-             onkeydown={handleKeydown}
-             tabindex="-1"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="modal-title">
-            
-            <!-- Header -->
-            <div class="mb-4">
-                <h3 id="modal-title" class="text-lg font-medium text-gray-900">
-                    {$_('knowledgeBases.createPageTitle', { default: 'Create Knowledge Base' })}
-                </h3>
-                <p class="text-sm text-gray-500 mt-1">
-                    {$_('knowledgeBases.createModal.description', { default: 'Create a new knowledge base to store and retrieve documents.' })}
+<Dialog
+    open={isOpen}
+    id="create-kb"
+    title={$_('knowledgeBases.createPageTitle', { default: 'Create Knowledge Base' })}
+    onclose={close}
+    busy={isSubmitting}
+>
+    <form id="create-kb-form" onsubmit={handleSubmit} class="flex flex-col gap-4" novalidate>
+        <p class="text-sm text-muted">
+            {$_('knowledgeBases.createModal.description', { default: 'Create a new knowledge base to store and retrieve documents.' })}
+        </p>
+
+        {#if error}
+            <Alert tone="danger">{error}</Alert>
+        {/if}
+
+        <Field
+            id="kb-name"
+            label="{$_('knowledgeBases.name', { default: 'Name' })} *"
+            error={nameError}
+            help={showSanitizationPreview ? '' : $_('knowledgeBases.createModal.nameHint', { default: 'Special characters and spaces will be converted to underscores' })}
+        >
+            <input
+                type="text"
+                id="kb-name"
+                bind:value={name}
+                class={inputClass}
+                aria-invalid={nameError ? 'true' : undefined}
+                placeholder={$_('knowledgeBases.namePlaceholder', { default: 'Enter knowledge base name' })}
+            />
+            {#if showSanitizationPreview}
+                <p class="text-xs text-muted">
+                    {$_('knowledgeBases.createModal.willBeSaved', { default: 'Will be saved as:' })}
+                    <code class="rounded bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink">{sanitizedNameInfo.sanitized}</code>
                 </p>
-            </div>
-            
-            <!-- Error message -->
-            {#if error}
-                <div class="mb-4 p-2 bg-red-50 text-red-500 text-sm rounded">
-                    {error}
-                </div>
             {/if}
-            
-            <!-- Form -->
-            <form onsubmit={handleSubmit} class="space-y-4">
-                <!-- Name field -->
-                <div>
-                    <label for="kb-name" class="block text-sm font-medium text-gray-700">
-                        {$_('knowledgeBases.name', { default: 'Name' })} *
-                    </label>
-                    <input
-                        type="text"
-                        id="kb-name"
-                        bind:value={name}
-                        class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm {nameError ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''}"
-                        placeholder={$_('knowledgeBases.namePlaceholder', { default: 'Enter knowledge base name' })}
-                    />
-                    {#if showSanitizationPreview}
-                        <div class="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
-                            <p class="text-sm text-blue-800">
-                                <span class="font-semibold">{$_('knowledgeBases.createModal.willBeSaved', { default: 'Will be saved as:' })}</span>
-                                <code class="ml-2 px-2 py-1 bg-blue-100 rounded text-blue-900 font-mono">{sanitizedNameInfo.sanitized}</code>
-                            </p>
-                        </div>
-                    {:else if !name.trim()}
-                        <p class="mt-1 text-xs text-gray-500">
-                            {$_('knowledgeBases.createModal.nameHint', { default: 'Special characters and spaces will be converted to underscores' })}
-                        </p>
-                    {/if}
-                    {#if nameError}
-                        <p class="mt-1 text-sm text-red-600">{nameError}</p>
-                    {/if}
-                </div>
-                
-                <!-- Description field -->
-                <div>
-                    <label for="kb-description" class="block text-sm font-medium text-gray-700">
-                        {$_('knowledgeBases.description', { default: 'Description' })}
-                    </label>
-                    <textarea
-                        id="kb-description"
-                        bind:value={description}
-                        rows="3"
-                        class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm"
-                        placeholder={$_('knowledgeBases.descriptionPlaceholder', { default: 'Enter a description for this knowledge base' })}
-                    ></textarea>
-                </div>
-                
-                <!-- Sanitization Preview (above form actions) -->
-                {#if showSanitizationPreview}
-                    <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 text-blue-600 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                            </svg>
-                            <div class="flex-1">
-                                <p class="text-sm font-semibold text-blue-800">
-                                    {$_('knowledgeBases.createModal.willBeSaved', { default: 'Will be saved as:' })}
-                                </p>
-                                <code class="inline-block mt-1 px-3 py-1 bg-blue-100 rounded text-blue-900 font-mono text-sm">{sanitizedNameInfo.sanitized}</code>
-                            </div>
-                        </div>
-                    </div>
-                {/if}
-                
-                <!-- Form actions -->
-                <div class="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
-                    <button
-                        type="submit"
-                        class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-brand text-base font-medium text-white hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand sm:col-start-2 sm:text-sm"
-                        disabled={isSubmitting}
-                    >
-                        {#if isSubmitting}
-                            {$_('knowledgeBases.creating', { default: 'Creating...' })}
-                        {:else}
-                            {$_('knowledgeBases.create', { default: 'Create Knowledge Base' })}
-                        {/if}
-                    </button>
-                    <button
-                        type="button"
-                        onclick={close}
-                        class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 sm:mt-0 sm:col-start-1 sm:text-sm"
-                        disabled={isSubmitting}
-                    >
-                        {$_('knowledgeBases.cancel', { default: 'Cancel' })}
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-{/if} 
+        </Field>
+
+        <Field id="kb-description" label={$_('knowledgeBases.description', { default: 'Description' })}>
+            <textarea
+                id="kb-description"
+                bind:value={description}
+                rows="3"
+                class={inputClass}
+                placeholder={$_('knowledgeBases.descriptionPlaceholder', { default: 'Enter a description for this knowledge base' })}
+            ></textarea>
+        </Field>
+    </form>
+
+    {#snippet footer()}
+        <Button onclick={close} disabled={isSubmitting}>{$_('knowledgeBases.cancel', { default: 'Cancel' })}</Button>
+        <!-- `border-transparent` is a hook for url_ingest.spec.js ("div.fixed button.border-transparent"); it does not change the look. -->
+        <Button variant="primary" type="submit" form="create-kb-form" class="border-transparent" disabled={isSubmitting}>
+            {#if isSubmitting}
+                <Spinner />{$_('knowledgeBases.creating', { default: 'Creating...' })}
+            {:else}
+                {$_('knowledgeBases.create', { default: 'Create Knowledge Base' })}
+            {/if}
+        </Button>
+    {/snippet}
+</Dialog>

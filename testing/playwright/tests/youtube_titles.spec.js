@@ -82,7 +82,7 @@ test.describe.serial("YouTube video titles are descriptive", () => {
     }
 
     // Step 6: Click "Run Ingestion"
-    const runButton = page.locator("div.border-t > div.px-4 button", { hasText: /Run Ingestion/i });
+    const runButton = page.getByRole("button", { name: /Run Ingestion/i });
     await expect(runButton).toBeVisible();
     await runButton.click();
 

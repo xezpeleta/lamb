@@ -8,6 +8,7 @@
     import { createEventDispatcher, tick } from 'svelte';
     import { importUrl, importYouTube, importLibrary } from '$lib/services/libraryService';
     import { _ } from '$lib/i18n';
+    import { Alert, Button, Dialog, Field, Segmented, Spinner, inputClass } from '$lib/ui';
 
     const MAX_ZIP_SIZE = 500 * 1024 * 1024;
 
@@ -127,172 +128,69 @@
         const files = event.target?.files;
         zipFile = files?.[0] || null;
     }
-
-    function handleKeydown(event) {
-        if (event.key === 'Escape') close();
-    }
-
-    function handleBackdropClick() { close(); }
-    function stopPropagation(event) { event.stopPropagation(); }
 </script>
 
-{#if isOpen}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="import-modal-title"
-        tabindex="-1"
-        onclick={handleBackdropClick}
-        onkeydown={handleKeydown}
-    >
-        <!-- Inner panel: presentational only — see CreateLibraryModal for context. -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4" role="presentation" onclick={stopPropagation}>
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 id="import-modal-title" class="text-lg font-semibold text-gray-900">
-                    {$_('libraries.importModal.title', { default: 'Import Content' })}
-                </h2>
-            </div>
+<Dialog open={isOpen} title={$_('libraries.importModal.title', { default: 'Import Content' })} onclose={close} busy={isSubmitting} id="import-modal">
+    <form id="import-modal-form" onsubmit={handleSubmit} class="flex flex-col gap-4">
+        {#if error}
+            <Alert tone="danger">{error}</Alert>
+        {/if}
 
-            <form onsubmit={handleSubmit} class="px-6 py-4 space-y-4">
-                {#if error}
-                    <div class="p-3 text-sm text-red-700 bg-red-50 rounded-md" role="alert">{error}</div>
-                {/if}
+        <fieldset class="flex flex-col gap-1.5">
+            <legend class="mb-1.5 text-sm font-semibold text-ink">
+                {$_('libraries.importModal.typeLabel', { default: 'Import type' })}
+            </legend>
+            <Segmented
+                class="self-start"
+                label={$_('libraries.importModal.typeLabel', { default: 'Import type' })}
+                options={[
+                    { id: 'url', label: $_('libraries.importModal.typeUrl', { default: 'URL' }) },
+                    { id: 'youtube', label: $_('libraries.importModal.typeYouTube', { default: 'YouTube' }) },
+                    { id: 'zip', label: $_('libraries.importModal.typeZip', { default: 'ZIP Archive' }) }
+                ]}
+                value={importType}
+                onchange={(id) => { importType = id; error = ''; }}
+            />
+        </fieldset>
 
-                <fieldset>
-                    <legend class="block text-sm font-medium text-gray-700 mb-2">
-                        {$_('libraries.importModal.typeLabel', { default: 'Import type' })}
-                    </legend>
-                    <div class="flex gap-2">
-                        {#each [
-                            { value: 'url', label: $_('libraries.importModal.typeUrl', { default: 'URL' }) },
-                            { value: 'youtube', label: $_('libraries.importModal.typeYouTube', { default: 'YouTube' }) },
-                            { value: 'zip', label: $_('libraries.importModal.typeZip', { default: 'ZIP Archive' }) },
-                        ] as tab}
-                            <button
-                                type="button"
-                                class="px-3 py-1.5 text-sm rounded-md border {importType === tab.value ? 'bg-[#2271b3] text-white border-[#2271b3]' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}"
-                                onclick={() => { importType = tab.value; error = ''; }}
-                            >
-                                {tab.label}
-                            </button>
-                        {/each}
-                    </div>
-                </fieldset>
-
-                {#if importType === 'url'}
-                    <div>
-                        <label for="import-url" class="block text-sm font-medium text-gray-700">
-                            URL <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            type="url"
-                            id="import-url"
-                            bind:value={url}
-                            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm px-3 py-2 text-sm focus:ring-[#2271b3] focus:border-[#2271b3]"
-                            placeholder="https://example.com/document"
-                            disabled={isSubmitting}
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label for="import-url-title" class="block text-sm font-medium text-gray-700">
-                            {$_('libraries.importModal.titleLabel', { default: 'Title (optional)' })}
-                        </label>
-                        <input
-                            type="text"
-                            id="import-url-title"
-                            bind:value={title}
-                            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm px-3 py-2 text-sm focus:ring-[#2271b3] focus:border-[#2271b3]"
-                            disabled={isSubmitting}
-                        />
-                    </div>
-
-                {:else if importType === 'youtube'}
-                    <div>
-                        <label for="import-yt-url" class="block text-sm font-medium text-gray-700">
-                            {$_('libraries.importModal.youtubeUrl', { default: 'YouTube URL' })} <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            type="url"
-                            id="import-yt-url"
-                            bind:value={videoUrl}
-                            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm px-3 py-2 text-sm focus:ring-[#2271b3] focus:border-[#2271b3]"
-                            placeholder="https://www.youtube.com/watch?v=..."
-                            disabled={isSubmitting}
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label for="import-yt-lang" class="block text-sm font-medium text-gray-700">
-                            {$_('libraries.importModal.language', { default: 'Transcript language' })}
-                        </label>
-                        <input
-                            type="text"
-                            id="import-yt-lang"
-                            bind:value={language}
-                            class="mt-1 block w-32 border border-gray-300 rounded-md shadow-sm px-3 py-2 text-sm focus:ring-[#2271b3] focus:border-[#2271b3]"
-                            placeholder="en"
-                            disabled={isSubmitting}
-                        />
-                    </div>
-                    <div>
-                        <label for="import-yt-title" class="block text-sm font-medium text-gray-700">
-                            {$_('libraries.importModal.titleLabel', { default: 'Title (optional)' })}
-                        </label>
-                        <input
-                            type="text"
-                            id="import-yt-title"
-                            bind:value={title}
-                            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm px-3 py-2 text-sm focus:ring-[#2271b3] focus:border-[#2271b3]"
-                            disabled={isSubmitting}
-                        />
-                    </div>
-
-                {:else if importType === 'zip'}
-                    <div>
-                        <label for="import-zip" class="block text-sm font-medium text-gray-700">
-                            {$_('libraries.importModal.zipFile', { default: 'ZIP file' })} <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            type="file"
-                            id="import-zip"
-                            accept=".zip"
-                            onchange={handleZipSelect}
-                            class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-[#2271b3] file:text-white hover:file:bg-[#195a91]"
-                            disabled={isSubmitting}
-                        />
-                        <p class="mt-1 text-xs text-gray-500">
-                            {$_('libraries.importModal.zipHint', { default: 'Import a previously exported library.' })}
-                        </p>
-                    </div>
-                {/if}
-
-                <div class="flex justify-end gap-3 pt-2">
-                    <button
-                        type="button"
-                        onclick={close}
-                        class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                        disabled={isSubmitting}
-                    >
-                        {$_('common.cancel', { default: 'Cancel' })}
-                    </button>
-                    <button
-                        type="submit"
-                        class="px-4 py-2 text-sm font-medium text-white rounded-md shadow-sm bg-[#2271b3] hover:bg-[#195a91] disabled:opacity-50"
-                        disabled={isSubmitting}
-                    >
-                        {#if isSubmitting}
-                            {$_('libraries.importModal.importing', { default: 'Importing...' })}
-                        {:else}
-                            {$_('libraries.importModal.importButton', { default: 'Import' })}
-                        {/if}
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-{/if}
+        {#if importType === 'url'}
+            <Field id="import-url" label="URL" required>
+                <input type="url" id="import-url" bind:value={url} class={inputClass} placeholder="https://example.com/document" disabled={isSubmitting} required />
+            </Field>
+            <Field id="import-url-title" label={$_('libraries.importModal.titleLabel', { default: 'Title (optional)' })}>
+                <input type="text" id="import-url-title" bind:value={title} class={inputClass} disabled={isSubmitting} />
+            </Field>
+        {:else if importType === 'youtube'}
+            <Field id="import-yt-url" label={$_('libraries.importModal.youtubeUrl', { default: 'YouTube URL' })} required>
+                <input type="url" id="import-yt-url" bind:value={videoUrl} class={inputClass} placeholder="https://www.youtube.com/watch?v=..." disabled={isSubmitting} required />
+            </Field>
+            <Field id="import-yt-lang" label={$_('libraries.importModal.language', { default: 'Transcript language' })}>
+                <input type="text" id="import-yt-lang" bind:value={language} class="{inputClass} max-w-32" placeholder="en" disabled={isSubmitting} />
+            </Field>
+            <Field id="import-yt-title" label={$_('libraries.importModal.titleLabel', { default: 'Title (optional)' })}>
+                <input type="text" id="import-yt-title" bind:value={title} class={inputClass} disabled={isSubmitting} />
+            </Field>
+        {:else if importType === 'zip'}
+            <Field id="import-zip" label={$_('libraries.importModal.zipFile', { default: 'ZIP file' })} required help={$_('libraries.importModal.zipHint', { default: 'Import a previously exported library.' })}>
+                <input
+                    type="file"
+                    id="import-zip"
+                    accept=".zip"
+                    onchange={handleZipSelect}
+                    class="block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ink"
+                    disabled={isSubmitting}
+                />
+            </Field>
+        {/if}
+    </form>
+    {#snippet footer()}
+        <Button onclick={close} disabled={isSubmitting}>{$_('common.cancel', { default: 'Cancel' })}</Button>
+        <Button variant="primary" type="submit" form="import-modal-form" disabled={isSubmitting}>
+            {#if isSubmitting}
+                <Spinner />{$_('libraries.importModal.importing', { default: 'Importing...' })}
+            {:else}
+                {$_('libraries.importModal.importButton', { default: 'Import' })}
+            {/if}
+        </Button>
+    {/snippet}
+</Dialog>

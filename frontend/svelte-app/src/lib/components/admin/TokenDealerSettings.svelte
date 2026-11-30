@@ -1,6 +1,8 @@
 <script>
     import { onMount } from 'svelte';
     import { getTokenDealerSettings, saveTokenDealerSettings, getTokenDealerUsage } from '$lib/services/tokenDealerService';
+    import { Alert, Badge, Button, Card, Field, inputClass, tableClass } from '$lib/ui';
+    const checkClass = 'h-4 w-4 rounded border-line text-accent focus:ring-accent';
     let {org = null} = $props();
     let status = $state(null), usage = $state(null);
     let form = $state({enabled:false, policy:'per_student', teacher_allowance_tokens:'', models:[], slot_minutes:10, timezone:'UTC'});
@@ -49,88 +51,103 @@
         } catch (e) { error = e.message; } finally { busy = false; }
     }
 </script>
-<section aria-label="Organization LLM access settings" data-testid="token-dealer-settings">
-    {#if error}<p role="alert" class="error">{error}</p>{/if}
-    {#if notice}<p role="status" class="notice">{notice}</p>{/if}
+<section aria-label="Organization LLM access settings" data-testid="token-dealer-settings" class="flex flex-col gap-5">
+    {#if error}<Alert tone="danger">{error}</Alert>{/if}
+    {#if notice}<Alert tone="success">{notice}</Alert>{/if}
     {#if status}
-        <div class="card">
-            <h2>LLM access</h2>
-            <p>Teachers can add an <strong>LLM access</strong> activity to their course. Each student of that activity gets a personal API key for the organization's models, with token limits and a timetable set by the teacher inside the rules below.</p>
-            <dl class="facts">
-                <dt>Proxy</dt><dd data-testid="proxy-status">{status.settings.proxy_configured ? `connected, ${status.proxy_status}` : 'not connected (ask the system administrator)'}</dd>
-                <dt>Address for students</dt><dd>{status.settings.public_url || 'not set'}{#if status.settings.public_url} <span class="help">({status.settings.public_url_from_environment ? "the deployment's default" : "this organization's own setting, set by the system administrator"})</span>{/if}</dd>
-                <dt>Models the proxy serves</dt><dd>{status.proxy_models ? status.proxy_models.join(', ') || 'none' : 'unknown'}</dd>
+        <Card title="LLM access" class="max-w-3xl">
+            <p class="-mt-2 mb-4 text-sm text-muted">Teachers can add an <strong class="text-ink">LLM access</strong> activity to their course. Each student of that activity gets a personal API key for the organization's models, with token limits and a timetable set by the teacher inside the rules below.</p>
+            <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="font-semibold text-muted">Proxy</dt>
+                <dd data-testid="proxy-status" class="text-ink">{status.settings.proxy_configured ? `connected, ${status.proxy_status}` : 'not connected (ask the system administrator)'}</dd>
+                <dt class="font-semibold text-muted">Address for students</dt>
+                <dd class="break-all text-ink">{status.settings.public_url || 'not set'}{#if status.settings.public_url} <span class="text-xs text-muted">({status.settings.public_url_from_environment ? "the deployment's default" : "this organization's own setting, set by the system administrator"})</span>{/if}</dd>
+                <dt class="font-semibold text-muted">Models the proxy serves</dt>
+                <dd class="text-ink">{status.proxy_models ? status.proxy_models.join(', ') || 'none' : 'unknown'}</dd>
             </dl>
-        </div>
-        <form class="card" onsubmit={save}>
+        </Card>
+
+        <form class="flex max-w-3xl flex-col gap-5" onsubmit={save}>
             {#if status.settings.can_edit_infrastructure}
-                <h3>Proxy connection <span class="tag">system administrator</span></h3>
-                <p class="help">Where LAMB creates the students' keys. Leave a field empty to use the deployment's default. The fields show the addresses in effect; saving stores what they hold in this organization, which then stops following the deployment's defaults. To keep a default, clear its field before saving.</p>
-                <label>Proxy admin URL<input name="proxy_url" bind:value={infra.proxy_url} placeholder="http://litellm:4000" disabled={busy} /></label>
-                <label>Public URL for students<input name="public_url" bind:value={infra.public_url} placeholder="https://llm.example.edu/v1" disabled={busy} /></label>
-                <label>Proxy admin key<input name="proxy_admin_key" type="password" autocomplete="new-password" bind:value={infra.proxy_admin_key}
-                    placeholder={status.settings.proxy_admin_key_set ? 'set; leave empty to keep it' : 'not set'} disabled={busy} /></label>
+                <Card title="Proxy connection">
+                    {#snippet aside()}<Badge>system administrator</Badge>{/snippet}
+                    <p class="-mt-2 mb-4 text-sm text-muted">Where LAMB creates the students' keys. Leave a field empty to use the deployment's default. The fields show the addresses in effect; saving stores what they hold in this organization, which then stops following the deployment's defaults. To keep a default, clear its field before saving.</p>
+                    <div class="flex flex-col gap-4">
+                        <Field id="td-proxy-url" label="Proxy admin URL"><input id="td-proxy-url" name="proxy_url" bind:value={infra.proxy_url} placeholder="http://litellm:4000" disabled={busy} class={inputClass} /></Field>
+                        <Field id="td-public-url" label="Public URL for students"><input id="td-public-url" name="public_url" bind:value={infra.public_url} placeholder="https://llm.example.edu/v1" disabled={busy} class={inputClass} /></Field>
+                        <Field id="td-proxy-admin-key" label="Proxy admin key"><input id="td-proxy-admin-key" name="proxy_admin_key" type="password" autocomplete="new-password" bind:value={infra.proxy_admin_key}
+                            placeholder={status.settings.proxy_admin_key_set ? 'set; leave empty to keep it' : 'not set'} disabled={busy} class={inputClass} /></Field>
+                    </div>
+                </Card>
             {/if}
-            <h3>Policy</h3>
-            <label class="check"><input type="checkbox" name="enabled" bind:checked={form.enabled} disabled={busy} /> Teachers may create LLM access activities</label>
-            <fieldset><legend>How tokens are limited</legend>
-                {#each POLICIES as p}
-                    <label class="check option"><input type="radio" name="policy" value={p.value} bind:group={form.policy} disabled={busy} />
-                        <span><strong>{p.label}</strong><br /><span class="help">{p.help}</span></span></label>
-                {/each}
-            </fieldset>
-            <label>Default allowance per teacher (tokens)
-                <input name="teacher_allowance_tokens" type="number" min="0" step="1000" bind:value={form.teacher_allowance_tokens} placeholder="empty = no limit" disabled={busy} />
-                <span class="help">What one teacher may hand out across all their activities: pools, plus each student's total.</span></label>
-            <div class="exceptions"><span class="label">Exceptions for individual teachers</span>
-                {#each exceptions as row, i}
-                    <div class="row"><input aria-label="Teacher email" type="email" bind:value={row.email} placeholder="teacher@example.edu" disabled={busy} />
-                        <input aria-label="Tokens" type="number" min="0" step="1000" bind:value={row.tokens} disabled={busy} />
-                        <button type="button" class="secondary" onclick={() => exceptions = exceptions.filter((_, j) => j !== i)}>Remove</button></div>
-                {/each}
-                <button type="button" class="secondary" onclick={() => exceptions = [...exceptions, {email:'', tokens:0}]} disabled={busy}>Add exception</button>
-            </div>
-            <fieldset><legend>Models teachers may offer</legend>
-                {#each modelChoices as m}
-                    <label class="check"><input type="checkbox" checked={form.models.includes(m)} onchange={() => toggleModel(m)} disabled={busy} /> {m}</label>
-                {:else}<p class="help">The proxy lists no models yet.</p>{/each}
-            </fieldset>
-            <div class="two">
-                <label>Time slot<select name="slot_minutes" bind:value={form.slot_minutes} disabled={busy}>
-                    {#each [5, 10, 15, 20, 30, 60] as m}<option value={m}>{m} minutes</option>{/each}</select>
-                    <span class="help">Per-student slot limits refill at the start of each slot.</span></label>
-                <label>Time zone of timetables<input name="timezone" bind:value={form.timezone} placeholder="Europe/Madrid" disabled={busy} /></label>
-            </div>
-            {#if existingActivities}<p class="help" data-testid="existing-activities-note">Changes apply to new activities at once. The {existingActivities} existing {existingActivities === 1 ? 'activity keeps its' : 'activities keep their'} models, slot length and time zone until {existingActivities === 1 ? 'its' : 'their'} teacher saves {existingActivities === 1 ? 'it' : 'them'} again; the new policy is checked at that save.</p>{/if}
-            <button disabled={busy}>Save LLM access settings</button>
+
+            <Card title="Policy">
+                <div class="flex flex-col gap-5">
+                    <label class="flex items-center gap-2 text-sm text-ink"><input type="checkbox" name="enabled" bind:checked={form.enabled} disabled={busy} class={checkClass} /> Teachers may create LLM access activities</label>
+
+                    <fieldset>
+                        <legend class="text-sm font-semibold text-ink">How tokens are limited</legend>
+                        <div class="mt-2 flex flex-col gap-2.5">
+                            {#each POLICIES as p (p.value)}
+                                <label class="flex items-start gap-2 text-sm text-ink"><input type="radio" name="policy" value={p.value} bind:group={form.policy} disabled={busy} class="mt-0.5 h-4 w-4 border-line text-accent focus:ring-accent" />
+                                    <span><strong class="font-semibold">{p.label}</strong><br /><span class="text-xs text-muted">{p.help}</span></span></label>
+                            {/each}
+                        </div>
+                    </fieldset>
+
+                    <Field id="td-teacher-allowance" label="Default allowance per teacher (tokens)" help="What one teacher may hand out across all their activities: pools, plus each student's total.">
+                        <input id="td-teacher-allowance" name="teacher_allowance_tokens" type="number" min="0" step="1000" bind:value={form.teacher_allowance_tokens} placeholder="empty = no limit" disabled={busy} class={inputClass} />
+                    </Field>
+
+                    <div class="flex flex-col gap-2">
+                        <span class="text-sm font-semibold text-ink">Exceptions for individual teachers</span>
+                        {#each exceptions as row, i}
+                            <div class="grid grid-cols-1 items-center gap-2 sm:grid-cols-[2fr_1fr_auto]">
+                                <input aria-label="Teacher email" type="email" bind:value={row.email} placeholder="teacher@example.edu" disabled={busy} class={inputClass} />
+                                <input aria-label="Tokens" type="number" min="0" step="1000" bind:value={row.tokens} disabled={busy} class={inputClass} />
+                                <Button variant="ghost" onclick={() => exceptions = exceptions.filter((_, j) => j !== i)}>Remove</Button>
+                            </div>
+                        {/each}
+                        <div><Button size="sm" onclick={() => exceptions = [...exceptions, {email:'', tokens:0}]} disabled={busy}>Add exception</Button></div>
+                    </div>
+
+                    <fieldset>
+                        <legend class="text-sm font-semibold text-ink">Models teachers may offer</legend>
+                        <div class="mt-2 flex flex-col gap-2">
+                            {#each modelChoices as m (m)}
+                                <label class="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={form.models.includes(m)} onchange={() => toggleModel(m)} disabled={busy} class={checkClass} /> {m}</label>
+                            {:else}<p class="text-xs text-muted">The proxy lists no models yet.</p>{/each}
+                        </div>
+                    </fieldset>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <Field id="td-slot-minutes" label="Time slot" help="Per-student slot limits refill at the start of each slot.">
+                            <select id="td-slot-minutes" name="slot_minutes" bind:value={form.slot_minutes} disabled={busy} class={inputClass}>
+                                {#each [5, 10, 15, 20, 30, 60] as m (m)}<option value={m}>{m} minutes</option>{/each}</select>
+                        </Field>
+                        <Field id="td-timezone" label="Time zone of timetables"><input id="td-timezone" name="timezone" bind:value={form.timezone} placeholder="Europe/Madrid" disabled={busy} class={inputClass} /></Field>
+                    </div>
+
+                    {#if existingActivities}<p class="text-xs text-muted" data-testid="existing-activities-note">Changes apply to new activities at once. The {existingActivities} existing {existingActivities === 1 ? 'activity keeps its' : 'activities keep their'} models, slot length and time zone until {existingActivities === 1 ? 'its' : 'their'} teacher saves {existingActivities === 1 ? 'it' : 'them'} again; the new policy is checked at that save.</p>{/if}
+                    <div><Button type="submit" disabled={busy}>Save LLM access settings</Button></div>
+                </div>
+            </Card>
         </form>
+
         {#if usage}
-            <div class="card" data-testid="token-dealer-usage">
-                <h3>Use by teacher</h3>
-                {#if usage.teachers.length === 0}<p class="help">No LLM access activities yet.</p>{:else}
-                <table><thead><tr><th>Teacher</th><th>Allowance</th><th>Committed</th><th>Used</th><th>Activities</th></tr></thead>
-                    <tbody>{#each usage.teachers as t}
-                        <tr><td>{t.name}<br /><span class="help">{t.email}</span></td><td>{fmt(t.allowance)}</td><td>{fmt(t.allocated)}</td><td>{fmt(t.used)}</td>
-                            <td>{#each t.activities as a}<div>{a.name}{a.course ? ` · ${a.course}` : ''}: {a.students} students, {fmt(a.used)} used{a.refused ? `, ${a.refused} refused` : ''}{a.override !== 'auto' ? ` (${a.override})` : ''}</div>{/each}</td></tr>
-                    {/each}</tbody></table>
-                <p class="help">Committed = pools plus each student's total allowance. Used = tokens counted by the proxy, refreshed about every 20 seconds.</p>
+            <div class="flex flex-col gap-3" data-testid="token-dealer-usage">
+                <h2 class="text-base font-bold text-ink">Use by teacher</h2>
+                {#if usage.teachers.length === 0}<p class="text-sm text-muted">No LLM access activities yet.</p>{:else}
+                <div class={tableClass.wrap}>
+                    <table class={tableClass.table}><thead><tr><th scope="col" class={tableClass.th}>Teacher</th><th scope="col" class="{tableClass.th} text-right">Allowance</th><th scope="col" class="{tableClass.th} text-right">Committed</th><th scope="col" class="{tableClass.th} text-right">Used</th><th scope="col" class={tableClass.th}>Activities</th></tr></thead>
+                        <tbody>{#each usage.teachers as t (t.email)}
+                            <tr class={tableClass.tr}><td class="{tableClass.td} align-top">{t.name}<br /><span class="text-xs text-muted">{t.email}</span></td><td class="{tableClass.td} text-right align-top tabular-nums">{fmt(t.allowance)}</td><td class="{tableClass.td} text-right align-top tabular-nums">{fmt(t.allocated)}</td><td class="{tableClass.td} text-right align-top tabular-nums">{fmt(t.used)}</td>
+                                <td class="{tableClass.td} align-top text-xs text-muted">{#each t.activities as a}<div>{a.name}{a.course ? ` · ${a.course}` : ''}: {a.students} students, {fmt(a.used)} used{a.refused ? `, ${a.refused} refused` : ''}{a.override !== 'auto' ? ` (${a.override})` : ''}</div>{/each}</td></tr>
+                        {/each}</tbody></table>
+                </div>
+                <p class="text-xs text-muted">Committed = pools plus each student's total allowance. Used = tokens counted by the proxy, refreshed about every 20 seconds.</p>
                 {/if}
             </div>
         {/if}
     {/if}
 </section>
-<style>
-    h2{font-size:1.3rem;font-weight:600}h3{font-size:1.1rem;font-weight:600;margin-top:1.2rem}p{margin:.6rem 0}
-    .card{border:1px solid #cbd5e1;border-radius:.6rem;padding:1.25rem;margin:1.5rem 0;background:white}
-    label{display:flex;flex-direction:column;gap:.4rem;margin:1rem 0;font-weight:500}.check{flex-direction:row;align-items:flex-start;gap:.6rem}
-    .option{margin:.6rem 0}fieldset{margin:1rem 0}legend{font-weight:500;margin-bottom:.3rem}
-    input:not([type=checkbox]):not([type=radio]),select{border:1px solid #94a3b8;border-radius:.3rem;padding:.6rem;width:100%;background:white}
-    button{background:#173f64;color:white;padding:.6rem 1rem;border-radius:.35rem;min-height:44px;margin:.3rem 0}button:disabled{opacity:.55}
-    button.secondary{background:white;color:#173f64;border:1px solid #173f64;min-height:36px;padding:.3rem .8rem}
-    .help{color:#475569;font-weight:400;font-size:.9rem}.tag{font-size:.75rem;background:#e2e8f0;border-radius:.3rem;padding:.1rem .4rem;font-weight:500}
-    .facts{display:grid;grid-template-columns:max-content 1fr;gap:.3rem 1rem;margin-top:.8rem}.facts dt{font-weight:500}
-    .exceptions .row{display:grid;grid-template-columns:2fr 1fr auto;gap:.5rem;align-items:center;margin:.4rem 0}.label{font-weight:500}
-    .two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-    table{width:100%;border-collapse:collapse;margin-top:.6rem}th,td{text-align:left;padding:.5rem;border-bottom:1px solid #e2e8f0;vertical-align:top}
-    .error{color:#991b1b;background:#fee2e2;padding:1rem}.notice{color:#166534;background:#dcfce7;padding:1rem}
-</style>

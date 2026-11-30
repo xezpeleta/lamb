@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { _, locale } from '$lib/i18n';
+  import { Button, Icon, Spinner, inputClass } from '$lib/ui';
 
   // Props
   let { rubricId, aiGenerating } = $props();
@@ -83,122 +84,89 @@
   function useExamplePrompt(prompt) {
     currentPrompt = prompt;
   }
+
+  /** @param {string} key @param {string} fallback */
+  const t = (key, fallback) => ($locale ? $_(key, { default: fallback }) : fallback);
 </script>
 
-<div class="bg-white shadow rounded-lg h-fit">
-  <!-- Header -->
-  <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
-    <h3 class="text-sm font-medium text-gray-900 flex items-center">
-      <svg class="mr-2 h-4 w-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-4l-4 4-4-4z"/>
-      </svg>
-      {$locale ? $_('rubrics.aiChat.title', { default: 'AI Assistant' }) : 'AI Assistant'}
-    </h3>
-    <button
+<section class="flex min-w-0 flex-col rounded-xl border border-line bg-surface">
+  <div class="flex items-center justify-between gap-3 px-4 py-3">
+    <h2 class="flex items-center gap-2 text-sm font-bold text-ink">
+      <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-ai-soft text-ai"><Icon name="spark" size={14} /></span>
+      {t('rubrics.aiChat.title', 'AI Assistant')}
+    </h2>
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
       onclick={toggleMinimize}
-      class="text-gray-400 hover:text-gray-600"
-      aria-label={isMinimized
-        ? ($locale ? $_('rubrics.aiChat.maximize', { default: 'Maximize AI chat' }) : 'Maximize AI chat')
-        : ($locale ? $_('rubrics.aiChat.minimize', { default: 'Minimize AI chat' }) : 'Minimize AI chat')}
+      aria-expanded={!isMinimized}
+      aria-label={isMinimized ? t('rubrics.aiChat.maximize', 'Maximize AI chat') : t('rubrics.aiChat.minimize', 'Minimize AI chat')}
     >
-      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d={isMinimized ? "M19 9l-7 7-7-7" : "M5 15l7-7 7 7"}/>
-      </svg>
-    </button>
+      <Icon name={isMinimized ? 'chevronDown' : 'chevronUp'} size={16} />
+    </Button>
   </div>
 
   {#if !isMinimized}
-    <!-- Chat Messages -->
-    <div class="flex-1 overflow-y-auto p-4 space-y-4 max-h-96">
+    <div class="flex max-h-96 flex-col gap-3 overflow-y-auto border-t border-line px-4 py-3">
       {#if messages.length === 0}
-        <!-- Welcome message and examples -->
-        <div class="text-center py-4">
-          <div class="text-sm text-gray-600 mb-4">
-            {$locale ? $_('rubrics.aiChat.welcomeMessage', { default: 'Ask me to help you create or modify this rubric. Here are some examples:' }) : 'Ask me to help you create or modify this rubric. Here are some examples:'}
-          </div>
-          <div class="space-y-2">
-            {#each examplePrompts as prompt}
+        <p class="text-sm text-muted">{t('rubrics.aiChat.welcomeMessage', 'Ask me to help you create or modify this rubric. Here are some examples:')}</p>
+        <ul class="flex flex-col gap-1.5">
+          {#each examplePrompts as prompt}
+            <li>
               <button
+                type="button"
                 onclick={() => useExamplePrompt(prompt)}
-                class="block w-full text-left px-3 py-2 text-xs bg-gray-50 hover:bg-gray-100 rounded border text-gray-700"
+                class="block w-full cursor-pointer rounded-lg border border-line px-3 py-2 text-left text-xs text-ink hover:border-ai hover:bg-ai-soft focus-visible:outline-2 focus-visible:outline-accent"
               >
                 "{prompt}"
               </button>
-            {/each}
-          </div>
-        </div>
+            </li>
+          {/each}
+        </ul>
       {:else}
         {#each messages as message}
           <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
-            <div class="max-w-xs lg:max-w-md px-4 py-2 rounded-lg {message.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-800'}">
-              <div class="text-sm whitespace-pre-wrap">{message.content}</div>
-              <div class="text-xs opacity-70 mt-1">
-                {message.timestamp.toLocaleTimeString()}
-              </div>
+            <div class="max-w-[85%] rounded-lg px-3 py-2 {message.role === 'user' ? 'bg-sunken text-ink' : 'bg-ai-soft text-ink'}">
+              <p class="text-sm whitespace-pre-wrap">{message.content}</p>
+              <p class="mt-1 text-xs text-muted tabular-nums">{message.timestamp.toLocaleTimeString()}</p>
             </div>
           </div>
         {/each}
       {/if}
 
-      <!-- Loading indicator -->
       {#if aiGenerating}
-        <div class="flex justify-start">
-          <div class="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg">
-            <div class="flex items-center space-x-2">
-              <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></div>
-              <span class="text-sm">{$locale ? $_('rubrics.aiChat.thinking', { default: 'Thinking...' }) : 'Thinking...'}</span>
-            </div>
-          </div>
-        </div>
+        <p class="flex items-center gap-2 self-start rounded-lg bg-ai-soft px-3 py-2 text-sm text-ai" role="status">
+          <Spinner size={14} />{t('rubrics.aiChat.thinking', 'Thinking...')}
+        </p>
       {/if}
     </div>
 
-    <!-- Input Area -->
-    <div class="border-t border-gray-200 p-4">
-      <div class="flex space-x-2">
+    <div class="flex flex-col gap-2 border-t border-line px-4 py-3">
+      <div class="flex items-end gap-2">
         <textarea
           bind:value={currentPrompt}
           onkeydown={handleKeydown}
           placeholder={rubricId
-            ? ($locale ? $_('rubrics.aiChat.modifyPlaceholder', { default: 'Ask me to modify this rubric...' }) : 'Ask me to modify this rubric...')
-            : ($locale ? $_('rubrics.aiChat.createPlaceholder', { default: 'Describe the rubric you want to create...' }) : 'Describe the rubric you want to create...')}
+            ? t('rubrics.aiChat.modifyPlaceholder', 'Ask me to modify this rubric...')
+            : t('rubrics.aiChat.createPlaceholder', 'Describe the rubric you want to create...')}
+          aria-label={rubricId
+            ? t('rubrics.aiChat.modifyPlaceholder', 'Ask me to modify this rubric...')
+            : t('rubrics.aiChat.createPlaceholder', 'Describe the rubric you want to create...')}
           rows="2"
-          class="flex-1 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 resize-none"
+          class="{inputClass} min-w-0 flex-1 resize-none"
           disabled={aiGenerating}
         ></textarea>
-        <div class="flex flex-col space-y-2">
-          <button
-            onclick={handleSendPrompt}
-            disabled={!currentPrompt.trim() || aiGenerating}
-            class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {#if aiGenerating}
-              <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            {:else}
-              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
-              </svg>
-            {/if}
-          </button>
-          {#if messages.length > 0}
-            <button
-              onclick={clearChat}
-              class="px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
-              title={$locale ? $_('rubrics.aiChat.clearChat', { default: 'Clear chat' }) : 'Clear chat'}
-            >
-              {$locale ? $_('rubrics.aiChat.clear', { default: 'Clear' }) : 'Clear'}
-            </button>
-          {/if}
-        </div>
+        <Button variant="ai" iconOnly onclick={handleSendPrompt} disabled={!currentPrompt.trim() || aiGenerating} aria-label={t('rubrics.aiChat.send', 'Send')} title={t('rubrics.aiChat.send', 'Send')}>
+          {#if aiGenerating}<Spinner />{:else}<Icon name="send" />{/if}
+        </Button>
       </div>
-
-      <!-- Help text -->
-      <div class="mt-2 text-xs text-gray-500">
-        {$locale ? $_('rubrics.aiChat.helpText', { default: 'Press Enter to send, Shift+Enter for new line' }) : 'Press Enter to send, Shift+Enter for new line'}
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-muted">{t('rubrics.aiChat.helpText', 'Press Enter to send, Shift+Enter for new line')}</p>
+        {#if messages.length > 0}
+          <Button variant="ghost" size="sm" onclick={clearChat} title={t('rubrics.aiChat.clearChat', 'Clear chat')}>{t('rubrics.aiChat.clear', 'Clear')}</Button>
+        {/if}
       </div>
     </div>
   {/if}
-</div>
+</section>

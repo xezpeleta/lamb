@@ -13,10 +13,13 @@
     import { user } from '$lib/stores/userStore';
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
     import ImportModal from '$lib/components/modals/ImportModal.svelte';
+    import { base } from '$app/paths';
+    import { Alert, Badge, Button, Card, EmptyState, Field, Icon, Menu, PageHeader, Spinner, inputClass, tableClass } from '$lib/ui';
 
     let { libraryId = '' } = $props();
 
     // Library data
+    /** @type {any} */
     let library = $state(null);
     let items = $state([]);
     let totalItems = $state(0);
@@ -282,189 +285,150 @@
         return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     }
 
-    function statusBadge(status) {
+    /** @returns {'success' | 'warn' | 'danger' | 'neutral'} */
+    function statusTone(status) {
         switch (status) {
-            case 'ready': return 'bg-green-100 text-green-800';
-            case 'processing': case 'pending': return 'bg-yellow-100 text-yellow-800';
-            case 'failed': return 'bg-red-100 text-red-800';
-            default: return 'bg-gray-100 text-gray-800';
+            case 'ready': return 'success';
+            case 'processing': case 'pending': return 'warn';
+            case 'failed': return 'danger';
+            default: return 'neutral';
         }
+    }
+
+    let moreActions = $derived([
+        { id: 'export', label: $_('libraries.export', { default: 'Export' }) },
+        ...(isOwner
+            ? [{
+                id: 'share',
+                label: library?.is_shared
+                    ? $_('libraries.sharing.makePrivate', { default: 'Make private' })
+                    : $_('libraries.sharing.shareWithOrg', { default: 'Share with organization' })
+            }]
+            : [])
+    ]);
+
+    function runMoreAction(action) {
+        if (action === 'export') handleExport();
+        else if (action === 'share') handleToggleSharing();
     }
 </script>
 
-{#if loading}
-    <div class="p-6 text-center">
-        <div class="animate-pulse text-gray-500">{$_('libraries.loading', { default: 'Loading...' })}</div>
-    </div>
-{:else if error && !library}
-    <div class="p-6 text-center" role="alert">
-        <p class="text-red-500">{error}</p>
-    </div>
-{:else if library}
-    <div class="space-y-6">
-        <!-- Success banner -->
+<div class="flex flex-col gap-5">
+    <PageHeader
+        title={library?.name || $_('libraries.detailTitle', { default: 'Library Details' })}
+        description={library?.description || ''}
+        crumbs={[{ label: $_('libraries.pageTitle', { default: 'Libraries' }), href: `${base}/libraries` }]}
+    >
+        {#snippet meta()}
+            {#if library}
+                {#if library.is_shared}
+                    <Badge tone="success">{$_('libraries.sharing.shared', { default: 'Shared' })}</Badge>
+                {:else}
+                    <Badge>{$_('libraries.sharing.private', { default: 'Private' })}</Badge>
+                {/if}
+            {/if}
+        {/snippet}
+        {#snippet actions()}
+            {#if library}
+                <Menu label={$_('libraries.actions', { default: 'Actions' })} items={moreActions} onselect={runMoreAction} />
+            {/if}
+        {/snippet}
+    </PageHeader>
+
+    {#if loading}
+        <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status">
+            <Spinner />{$_('libraries.loading', { default: 'Loading...' })}
+        </p>
+    {:else if error && !library}
+        <Alert tone="danger">{error}</Alert>
+    {:else if library}
         {#if successMessage}
-            <div class="p-3 bg-green-50 border border-green-200 rounded-md text-sm text-green-700" role="status">{successMessage}</div>
+            <Alert tone="success">{successMessage}</Alert>
         {/if}
         {#if error}
-            <div class="p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-700" role="alert">{error}</div>
+            <Alert tone="danger">{error}</Alert>
         {/if}
-
-        <!-- Metadata card -->
-        <div class="bg-white shadow rounded-lg p-6">
-            <div class="flex items-start justify-between">
-                <div>
-                    <h2 class="text-xl font-semibold text-gray-900">{library.name}</h2>
-                    {#if library.description}
-                        <p class="mt-1 text-sm text-gray-500">{library.description}</p>
-                    {/if}
-                </div>
-                <div class="flex gap-2">
-                    {#if isOwner}
-                        <button
-                            type="button"
-                            onclick={handleToggleSharing}
-                            class="text-xs px-3 py-1.5 rounded border {library.is_shared ? 'border-green-300 text-green-700 bg-green-50 hover:bg-green-100' : 'border-gray-300 text-gray-600 bg-gray-50 hover:bg-gray-100'}"
-                        >
-                            {library.is_shared
-                                ? $_('libraries.sharing.shared', { default: 'Shared' })
-                                : $_('libraries.sharing.private', { default: 'Private' })}
-                        </button>
-                    {/if}
-                    <button
-                        type="button"
-                        onclick={handleExport}
-                        class="text-xs px-3 py-1.5 rounded border border-gray-300 text-gray-600 bg-gray-50 hover:bg-gray-100"
-                    >
-                        {$_('libraries.export', { default: 'Export' })}
-                    </button>
-                </div>
-            </div>
-            <dl class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-                <div>
-                    <dt class="text-gray-500">{$_('libraries.items.title', { default: 'Items' })}</dt>
-                    <dd class="font-medium text-gray-900">{totalItems}</dd>
-                </div>
-                <div>
-                    <dt class="text-gray-500">{$_('libraries.owner', { default: 'Owner' })}</dt>
-                    <dd class="font-medium text-gray-900">{library.owner_name || library.owner_email || '-'}</dd>
-                </div>
-                <div>
-                    <dt class="text-gray-500">{$_('libraries.createdAt', { default: 'Created' })}</dt>
-                    <dd class="font-medium text-gray-900">{formatDate(library.created_at)}</dd>
-                </div>
-                <div>
-                    <dt class="text-gray-500">ID</dt>
-                    <dd class="font-mono text-xs text-gray-500 truncate" title={library.id}>{library.id}</dd>
-                </div>
-            </dl>
-        </div>
 
         {#if isOwner || library.is_shared}
-            <div class="bg-white shadow rounded-lg p-6">
-                <h3 class="text-base font-semibold text-gray-900 mb-4">
-                    {$_('libraries.addContent', { default: 'Add Content' })}
-                </h3>
-                <div class="flex flex-wrap items-end gap-4">
-                    <div class="flex-1 min-w-[200px]">
-                        <label for="upload-file" class="block text-sm font-medium text-gray-700 mb-1">
-                            {$_('libraries.uploadFile', { default: 'Upload file' })}
-                        </label>
-                        <input
-                            id="upload-file"
-                            type="file"
-                            onchange={handleFileSelect}
-                            class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-[#2271b3] file:text-white hover:file:bg-[#195a91]"
-                            disabled={uploading}
-                        />
+            <Card title={$_('libraries.addContent', { default: 'Add Content' })}>
+                <div class="flex max-w-3xl flex-col gap-4">
+                    <div class="grid gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                        <Field id="upload-file" label={$_('libraries.uploadFile', { default: 'Upload file' })}>
+                            <input
+                                id="upload-file"
+                                type="file"
+                                onchange={handleFileSelect}
+                                class="block w-full cursor-pointer text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ink hover:file:border-muted disabled:opacity-50"
+                                disabled={uploading}
+                            />
+                        </Field>
+                        <Field id="upload-title" label={$_('libraries.titleOptional', { default: 'Title' })}>
+                            <input id="upload-title" type="text" bind:value={fileTitle} maxlength="200" class={inputClass} disabled={uploading} />
+                        </Field>
                     </div>
-                    <div class="w-48">
-                        <label for="upload-title" class="block text-sm font-medium text-gray-700 mb-1">
-                            {$_('libraries.titleOptional', { default: 'Title' })}
-                        </label>
-                        <input
-                            id="upload-title"
-                            type="text"
-                            bind:value={fileTitle}
-                            maxlength="200"
-                            class="block w-full border border-gray-300 rounded-md shadow-sm px-3 py-2 text-sm focus:ring-[#2271b3] focus:border-[#2271b3]"
-                            disabled={uploading}
-                        />
+                    <div class="flex flex-wrap items-center gap-2">
+                        <Button variant="primary" onclick={handleUpload} disabled={!selectedFile || uploading}>
+                            {#if uploading}
+                                <Spinner />{$_('libraries.uploading', { default: 'Uploading...' })}
+                            {:else}
+                                <Icon name="upload" />{$_('libraries.upload', { default: 'Upload' })}
+                            {/if}
+                        </Button>
+                        <Button onclick={() => importModal.open(libraryId)}>
+                            {$_('libraries.importContent', { default: 'Import URL / YouTube' })}
+                        </Button>
                     </div>
-                    <button
-                        type="button"
-                        onclick={handleUpload}
-                        disabled={!selectedFile || uploading}
-                        class="px-4 py-2 text-sm font-medium text-white rounded-md shadow-sm bg-[#2271b3] hover:bg-[#195a91] disabled:opacity-50"
-                    >
-                        {uploading
-                            ? $_('libraries.uploading', { default: 'Uploading...' })
-                            : $_('libraries.upload', { default: 'Upload' })}
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => importModal.open(libraryId)}
-                        class="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50"
-                    >
-                        {$_('libraries.importContent', { default: 'Import URL / YouTube' })}
-                    </button>
                 </div>
-            </div>
+            </Card>
         {/if}
 
-        <div class="bg-white shadow rounded-lg overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h3 class="text-base font-semibold text-gray-900">
-                    {$_('libraries.items.title', { default: 'Items' })}
-                    <span class="ml-1 text-sm font-normal text-gray-500">({totalItems})</span>
-                </h3>
+        <section class="overflow-hidden rounded-xl border border-line bg-surface">
+            <div class="flex items-center gap-2 px-5 py-3">
+                <h2 class="text-sm font-bold text-ink">{$_('libraries.items.title', { default: 'Items' })}</h2>
+                <span class="text-sm text-muted tabular-nums">{totalItems}</span>
             </div>
 
             {#if items.length === 0}
-                <div class="p-6 text-center text-gray-500">
-                    {$_('libraries.items.empty', { default: 'No items yet. Upload a file or import content to get started.' })}
+                <div class="border-t border-line">
+                    <EmptyState title={$_('libraries.items.empty', { default: 'No items yet. Upload a file or import content to get started.' })} />
                 </div>
             {:else}
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.items.titleCol', { default: 'Title' })}</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.items.source', { default: 'Source' })}</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.items.size', { default: 'Size' })}</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.items.status', { default: 'Status' })}</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.items.created', { default: 'Created' })}</th>
+                    <table class={tableClass.table}>
+                        <thead>
+                            <tr class="border-t border-line">
+                                <th scope="col" class={tableClass.th}>{$_('libraries.items.titleCol', { default: 'Title' })}</th>
+                                <th scope="col" class={tableClass.th}>{$_('libraries.items.source', { default: 'Source' })}</th>
+                                <th scope="col" class={tableClass.th}>{$_('libraries.items.size', { default: 'Size' })}</th>
+                                <th scope="col" class={tableClass.th}>{$_('libraries.items.status', { default: 'Status' })}</th>
+                                <th scope="col" class={tableClass.th}>{$_('libraries.items.created', { default: 'Created' })}</th>
                                 {#if isOwner}
-                                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">{$_('libraries.actions', { default: 'Actions' })}</th>
+                                    <th scope="col" class="{tableClass.th} text-right">{$_('libraries.actions', { default: 'Actions' })}</th>
                                 {/if}
                             </tr>
                         </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
+                        <tbody>
                             {#each items as item (item.id)}
-                                <tr class="hover:bg-gray-50">
-                                    <td class="px-4 py-3">
-                                        <div class="text-sm font-medium text-gray-900">{item.title}</div>
+                                <tr class={tableClass.tr}>
+                                    <td class="{tableClass.td} max-w-xs">
+                                        <div class="truncate font-semibold" title={item.title}>{item.title}</div>
                                         {#if item.original_filename}
-                                            <div class="text-xs text-gray-400">{item.original_filename}</div>
+                                            <div class="truncate text-xs text-muted" title={item.original_filename}>{item.original_filename}</div>
                                         {/if}
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-500">{item.source_type}</td>
-                                    <td class="px-4 py-3 text-sm text-gray-500">{formatSize(item.file_size)}</td>
-                                    <td class="px-4 py-3">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {statusBadge(item.status)}">
-                                            {item.status}
-                                        </span>
+                                    <td class="{tableClass.td} whitespace-nowrap text-muted">{item.source_type}</td>
+                                    <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{formatSize(item.file_size)}</td>
+                                    <td class={tableClass.td}>
+                                        <Badge tone={statusTone(item.status)} dot={item.status !== 'processing'}>
+                                            {#if item.status === 'processing'}<Spinner size={11} />{/if}{item.status}
+                                        </Badge>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-500">{formatDate(item.created_at)}</td>
+                                    <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{formatDate(item.created_at)}</td>
                                     {#if isOwner}
-                                        <td class="px-4 py-3 text-right">
-                                            <button
-                                                type="button"
-                                                onclick={() => requestDeleteItem(item)}
-                                                class="text-sm text-red-600 hover:text-red-900"
-                                            >
+                                        <td class="{tableClass.td} text-right">
+                                            <Button variant="ghost" size="sm" onclick={() => requestDeleteItem(item)}>
                                                 {$_('libraries.delete', { default: 'Delete' })}
-                                            </button>
+                                            </Button>
                                         </td>
                                     {/if}
                                 </tr>
@@ -473,9 +437,15 @@
                     </table>
                 </div>
             {/if}
-        </div>
-    </div>
-{/if}
+        </section>
+
+        <p class="px-1 text-xs text-muted">
+            {$_('libraries.owner', { default: 'Owner' })}: {library.owner_name || library.owner_email || '-'}
+            · {$_('libraries.createdAt', { default: 'Created' })}: <span class="tabular-nums">{formatDate(library.created_at)}</span>
+            · ID <span class="font-mono break-all">{library.id}</span>
+        </p>
+    {/if}
+</div>
 
 <ImportModal bind:this={importModal} on:imported={handleImported} />
 

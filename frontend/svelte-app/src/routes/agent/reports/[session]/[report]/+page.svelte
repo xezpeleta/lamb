@@ -1,10 +1,12 @@
 <script>
     import { page } from '$app/stores';
-    import { locale } from 'svelte-i18n';
+    import { locale, _ } from 'svelte-i18n';
     import { apiJson } from '$lib/services/apiClient';
     import { renderMarkdownWithMath } from '$lib/utils/renderMarkdown';
     import { openReportTests } from '$lib/services/frontendManage';
     import { executionText } from '$lib/utils/aacExecutionText';
+    import { base } from '$app/paths';
+    import { Alert, Button, PageHeader, Spinner } from '$lib/ui';
     /** @type {any} */
     let report = $state(null);
     let error = $state('');
@@ -22,12 +24,23 @@
     }
 </script>
 
-<main class="mx-auto max-w-5xl p-6" data-aac-resource="legatus-report" data-aac-id={$page.params.report} data-aac-tab="view">
-    {#if error}<p role="alert">{error}</p>{/if}
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5" data-aac-resource="legatus-report" data-aac-id={$page.params.report} data-aac-tab="view">
+    <PageHeader
+        title={report?.title || 'LAMB LEGATUS'}
+        description={report ? `${labels.calls}: ${report.calls} · ${labels.tools}: ${report.tools}` : ''}
+        crumbs={[
+            { label: $_('agent.history.title', { default: 'LAMB LEGATUS sessions' }), href: `${base}/agent/history` },
+            { label: $_('agent.history.session', { default: 'Session' }), href: `${base}/agent/history/${$page.params.session}` }
+        ]}
+    >
+        {#snippet actions()}
+            {#if report}<Button onclick={tests}>{labels.testResults}</Button>{/if}
+        {/snippet}
+    </PageHeader>
+    {#if error}<Alert tone="danger">{error}</Alert>{/if}
     {#if report}
-        <h1 class="text-2xl font-semibold mb-3">{report.title}</h1>
-        <p class="text-sm mb-4">{labels.calls}: {report.calls} · {labels.tools}: {report.tools}</p>
-        <button class="border rounded px-3 py-2 mb-5" onclick={tests}>{labels.testResults}</button>
-        <article class="prose max-w-none dark:prose-invert">{@html renderMarkdownWithMath(report.content)}</article>
+        <article class="prose prose-sm max-w-3xl rounded-xl border border-line bg-surface px-5 py-4 text-ink">{@html renderMarkdownWithMath(report.content)}</article>
+    {:else if !error}
+        <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />{$_('common.loading', { default: 'Loading...' })}</p>
     {/if}
-</main>
+</div>

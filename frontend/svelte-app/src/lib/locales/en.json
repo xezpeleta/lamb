@@ -1,4 +1,39 @@
 {
+  "learningScenarios": {
+    "whatIs": "What is a learning scenario?"
+  },
+  "orgAdmin": {
+    "managingOther": "Not your organization",
+    "lti": {
+      "deleteConfirm": "Delete the LTI creator key of this organization? Educators will no longer be able to open LAMB Creator from the LMS with it.",
+      "toggleSecret": "Show or hide the secret"
+    },
+    "api": {
+      "showModels": "Show the models"
+    },
+    "users": {
+      "canShareFor": "Can Share: {name}",
+      "selectOne": "Select {name}",
+      "selectAll": "Select all users"
+    },
+    "groups": {
+      "access": "Access and costs",
+      "lms": "LMS",
+      "models": "Models and defaults",
+      "assistants": "Assistants",
+      "people": "People",
+      "overview": "Overview"
+    },
+    "sectionsLabel": "Organization sections"
+  },
+  "agent": {
+    "history": {
+      "session": "Session"
+    }
+  },
+  "evaluaitor": {
+    "description": "Rubrics to assess student work, yours and the ones shared as templates."
+  },
   "app": {
     "title": "Creator Interface",
     "welcome": "Welcome to the Creator Interface",
@@ -31,6 +66,9 @@
     "loading": "Loading..."
   },
   "nav": {
+    "allOrganizations": "All organizations…",
+    "managedOrganization": "Organization you are managing",
+    "groupPlatform": "Platform",
     "home": "Home",
     "assistants": "Assistants",
     "settings": "Settings",
@@ -40,7 +78,15 @@
     "admin": "Admin",
     "orgAdmin": "Org Admin",
     "sources": "Sources of Knowledge",
-    "rubrics": "Rubrics"
+    "rubrics": "Rubrics",
+    "groupBuild": "Build",
+    "groupTeach": "Teach",
+    "groupManage": "Manage",
+    "organization": "Organization",
+    "system": "System",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "menu": "Main menu"
   },
   "assistants": {
     "title": "Learning Assistants",
@@ -148,6 +194,15 @@
       "unknownError": "Failed to create assistant: Unknown error"
     },
     "detail": {
+      "overviewTab": "Overview",
+      "configureTab": "Configure",
+      "testTab": "Test",
+      "testCasesTab": "Test cases",
+      "conversationsTab": "Conversations",
+      "ltiHelp": "Create an External tool activity in your LMS and paste these values.",
+      "ltiSecretHint": "Ask your administrator for the secret.",
+      "notPublishedHint": "Students cannot reach this assistant until you publish it.",
+      "advanced": "Advanced",
       "propertiesTab": "Properties",
       "editTab": "Edit",
       "shareTab": "Share",
@@ -165,6 +220,7 @@
       "configuration": "Configuration"
     },
     "sharing": {
+      "noAvailable": "Nobody else to share with.",
       "title": "Shared Users",
       "description": "Manage who has access to this assistant",
       "noShares": "This assistant is not shared with anyone yet.",
@@ -219,6 +275,9 @@
     "error_fetching_assistant": "Error fetching assistant details",
     "errorTitle": "Error:",
     "form": {
+      "modelSection": {
+        "title": "Model and knowledge"
+      },
       "filters": {
         "title": "Prompt filters",
         "description": "Applies to the system prompt once, when a conversation starts. Values stay the same throughout that conversation.",
@@ -323,6 +382,7 @@
         "configLocation": "See rubric options below the Prompt Template section"
       },
       "import": {
+        "hint": "Start from scratch, or bring in an assistant you exported before.",
         "button": "Import from JSON",
         "error": "Import Error",
         "success": "Assistant data imported successfully! Please review and save.",
@@ -391,6 +451,49 @@
     "exporting": "Exporting..."
   },
   "knowledgeBases": {
+    "fileUpload": {
+      "optionalFileHelp": "Optional: If a file is selected, ingestion runs through the file-upload path. Leave empty to run direct ingestion.",
+      "noPlugins": "No ingestion plugins are available.",
+      "loadingPlugins": "Loading ingestion plugins...",
+      "controlsOptions": "controls options"
+    },
+    "detail": {
+      "jobModal": {
+        "retry": "Retry Ingestion",
+        "cancelJob": "Cancel Job",
+        "outputArtifacts": "Output Artifacts",
+        "details": "Details",
+        "stage": "Stage",
+        "processingLog": "Processing Log",
+        "llmTime": "Total LLM Time",
+        "llmCalls": "LLM API Calls",
+        "imagesExtracted": "Images Extracted",
+        "chunkingStrategy": "Chunking Strategy",
+        "chunks": "Chunks",
+        "contentLength": "Content Length",
+        "processingStatistics": "Processing Statistics",
+        "completed": "Completed",
+        "started": "Started",
+        "duration": "Duration",
+        "created": "Created",
+        "documentsCreated": "Documents Created",
+        "jobId": "Job ID",
+        "processingDetails": "Processing Details",
+        "plugin": "Plugin",
+        "contentType": "Content Type",
+        "size": "Size",
+        "filename": "Filename",
+        "fileInformation": "File Information",
+        "showTechnical": "Show technical details",
+        "errorDetails": "Error Details",
+        "progress": "Progress"
+      },
+      "statusUnknown": "Unknown",
+      "loadingShort": "Loading...",
+      "statusDetailsHint": "Click for details",
+      "filesCount": "files",
+      "loadingStatus": "Loading status..."
+    },
     "title": "Knowledge Bases",
     "pageTitle": "Knowledge Bases",
     "pageDescription": "Manage your knowledge bases for use with learning assistants.",
@@ -468,6 +571,10 @@
       "nameTooLong": "Name must be less than 50 characters"
     },
     "list": {
+      "unshareButton": "Unshare",
+      "shareButton": "Share",
+      "clearSearch": "Clear search",
+      "noMatches": "No knowledge bases match your search",
       "title": "Knowledge Bases",
       "createButton": "Create Knowledge Base",
       "loading": "Loading knowledge bases...",
@@ -517,12 +624,20 @@
     "pageN": "Page {page}"
   },
   "rubrics": {
+    "deleteModal": {
+      "confirmation": "Are you sure you want to delete the rubric \"{name}\"? This action cannot be undone.",
+      "title": "Delete Rubric"
+    },
+    "totalItems": "rubrics",
+    "of": "of",
+    "showingFiltered": "Showing",
     "title": "Evaluaitor",
     "subtitle": "Educational Rubrics",
     "myRubrics": "My Rubrics",
     "templates": "Templates",
     "createRubric": "Create Rubric",
     "form": {
+      "levelScore": "Score",
       "createTitle": "Create New Rubric",
       "editTitle": "Edit Rubric",
       "description": "Define your assessment criteria and performance levels",
@@ -614,6 +729,7 @@
       "gradeLevelPlaceholder": "e.g., 6-8, 9-12, K-2, Adult Education"
     },
     "aiChat": {
+      "send": "Send",
       "title": "AI Assistant",
       "thinking": "Thinking...",
       "clear": "Clear",
@@ -632,6 +748,11 @@
     }
   },
   "promptTemplates": {
+    "promptsSection": "Prompts",
+    "detailsSection": "Details",
+    "actions": "Actions",
+    "select": "Select",
+    "selected": "selected",
     "title": "Prompt Templates",
     "description": "Create and manage reusable prompt templates for your assistants",
     "myTemplates": "My Templates",
@@ -667,13 +788,34 @@
     }
   },
   "admin": {
+    "descriptions": {
+      "userDetail": "What this user owns and what is shared with them.",
+      "ltiSettings": "How learning platforms such as Moodle connect to LAMB.",
+      "organizations": "Organizations keep their own users, assistants and configuration.",
+      "users": "Every account on the platform: create users, reset passwords, enable or disable access.",
+      "dashboard": "Overview of your LAMB platform statistics."
+    },
+    "sectionsLabel": "System sections",
     "tabs": {
+      "ltiSettings": "LTI Settings",
       "dashboard": "Dashboard",
       "users": "Users",
       "organizations": "Organizations",
       "costManagement": "Cost Management"
     },
     "dashboard": {
+      "loadStats": "Load Statistics",
+      "refreshStats": "Refresh Stats",
+      "manageOrganizations": "Manage Organizations",
+      "manageUsers": "Manage Users",
+      "tryAgain": "Try again",
+      "loadingStats": "Loading system statistics...",
+      "drafts": "drafts",
+      "endUsers": "end users",
+      "creators": "creators",
+      "inactive": "inactive",
+      "disabled": "disabled",
+      "active": "active",
       "title": "Admin Dashboard",
       "welcome": "Welcome to the administration area. Use the tabs above to navigate."
     },
@@ -717,6 +859,7 @@
         "cannotDisableSelf": "You cannot disable your own account"
       },
       "bulkActions": {
+        "label": "Actions for the selected users",
         "selected": "{count} user selected",
         "selectedPlural": "{count} users selected",
         "disableSelected": "Disable Selected",
@@ -775,6 +918,8 @@
       }
     },
     "organizations": {
+      "noMatch": "No organizations match your search.",
+      "searchPlaceholder": "Search organizations...",
       "title": "Organization Management",
       "loading": "Loading organizations...",
       "errorTitle": "Error:",
@@ -908,6 +1053,8 @@
       "createRubric": "Create Rubric",
       "createTemplate": "Create Template",
       "manageAssistants": "Manage Assistants",
+      "draft": "Draft",
+      "noAssistants": "You have no assistants yet.",
       "orgRole": {
         "owner": "Owner",
         "admin": "Admin",
@@ -933,6 +1080,8 @@
     }
   },
   "libraries": {
+    "itemCount": "{count} items",
+    "searchPlaceholder": "Search libraries...",
     "title": "Libraries",
     "pageTitle": "Libraries",
     "pageDescription": "Manage your document libraries.",
@@ -982,6 +1131,8 @@
       "empty": "No items yet. Upload a file or import content to get started."
     },
     "sharing": {
+      "makePrivate": "Make private",
+      "shareWithOrg": "Share with organization",
       "label": "Sharing",
       "shared": "Shared",
       "private": "Private"

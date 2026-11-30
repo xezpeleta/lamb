@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { hasActiveFilters, countActiveFilters } from '$lib/utils/listHelpers';
   
+  import { Icon } from '$lib/ui';
   const dispatch = createEventDispatcher();
   
   /**
@@ -85,146 +86,82 @@
   }
 </script>
 
-<div class="bg-white border-b border-gray-200">
-  <!-- Mobile toggle button (if collapsible) -->
+<!-- One row: search, then filters and sort. No surface of its own: it sits above the list it filters. -->
+<div class="flex flex-col gap-2">
   {#if collapsible}
-    <div class="flex items-center justify-between px-4 py-3 sm:hidden">
-      <button
-        type="button"
-        onclick={toggleExpanded}
-        class="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-brand focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand rounded-md px-2 py-1"
-      >
-        <svg class="w-5 h-5 transition-transform {isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-        </svg>
+    <div class="flex items-center justify-between sm:hidden">
+      <button type="button" onclick={toggleExpanded} aria-expanded={isExpanded} class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent">
+        <Icon name={isExpanded ? 'chevronUp' : 'chevronDown'} size={16} />
         <span>Filters</span>
-        {#if filterCount > 0}
-          <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white bg-brand rounded-full">
-            {filterCount}
-          </span>
-        {/if}
+        {#if filterCount > 0}<span class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{filterCount}</span>{/if}
       </button>
-      
       {#if hasFilters}
-        <button
-          type="button"
-          onclick={handleClearFilters}
-          class="text-sm text-brand hover:text-brand-hover hover:underline focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand rounded-md px-2 py-1"
-        >
-          Clear
-        </button>
+        <button type="button" onclick={handleClearFilters} class="cursor-pointer rounded-lg px-2 py-1 text-sm font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">Clear</button>
       {/if}
     </div>
   {/if}
-  
-  <!-- Filter controls -->
-  <div class="{collapsible && !isExpanded ? 'hidden sm:block' : 'block'}">
-    <div class="p-4">
-      <div class="flex flex-col lg:flex-row gap-4">
-        <!-- Search input -->
-        <div class="flex-1 min-w-0">
-          <div class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <input
-              type="text"
-              value={searchInput}
-              oninput={handleSearchInput}
-              placeholder={searchPlaceholder}
-              class="block w-full pl-10 pr-10 py-2 border-gray-300 rounded-md shadow-sm focus:border-brand focus:ring-brand sm:text-sm"
-            />
-            {#if searchInput}
-              <button
-                type="button"
-                onclick={handleSearchClear}
-                class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none"
-                aria-label="Clear search"
-              >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            {/if}
-          </div>
-        </div>
-        
-        <!-- Filter dropdowns and sort controls -->
-        <div class="flex flex-wrap gap-2 items-center">
-          <!-- Filter dropdowns -->
-          {#each filters as filter}
-            <select
-              value={filterValues[filter.key] || ''}
-              onchange={(e) => handleFilterChange(filter.key, e)}
-              class="rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand text-sm py-2 px-3 min-w-[140px]"
-              aria-label={filter.label}
-            >
-              <option value="">{filter.label}: All</option>
-              {#each filter.options as option}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
+
+  <div class="{collapsible && !isExpanded ? 'hidden sm:flex' : 'flex'} flex-col gap-2 lg:flex-row lg:items-center">
+    <div class="relative min-w-0 flex-1">
+      <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-muted"><Icon name="search" /></span>
+      <input
+        type="text"
+        value={searchInput}
+        oninput={handleSearchInput}
+        placeholder={searchPlaceholder}
+        aria-label={searchPlaceholder}
+        class="block h-9 w-full rounded-lg border-line bg-surface pr-9 pl-9 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-accent"
+      />
+      {#if searchInput}
+        <button type="button" onclick={handleSearchClear} class="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-2.5 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent" aria-label="Clear search">
+          <Icon name="close" size={16} />
+        </button>
+      {/if}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      {#each filters as filter}
+        <select
+          value={filterValues[filter.key] || ''}
+          onchange={(e) => handleFilterChange(filter.key, e)}
+          class="h-9 min-w-[140px] rounded-lg border-line bg-surface py-0 pr-8 pl-2.5 text-sm text-ink focus:border-accent focus:ring-accent"
+          aria-label={filter.label}
+        >
+          <option value="">{filter.label}: All</option>
+          {#each filter.options as option}
+            <option value={option.value}>{option.label}</option>
           {/each}
-          
-          <!-- Sort controls -->
-          {#if showSort && sortOptions.length > 0}
-            <div class="flex items-center gap-1 bg-gray-50 rounded-md border border-gray-300 p-0.5">
-              <!-- Sort by dropdown -->
-              <select
-                value={sortBy}
-                onchange={handleSortByChange}
-                class="border-0 bg-transparent focus:border-brand focus:ring-brand text-sm py-1.5 px-2 pr-8"
-                aria-label="Sort by"
-              >
-                <option value="">Sort by...</option>
-                {#each sortOptions as option}
-                  <option value={option.value}>{option.label}</option>
-                {/each}
-              </select>
-              
-              <!-- Sort order toggle button -->
-              {#if sortBy}
-                <button
-                  type="button"
-                  onclick={handleSortOrderToggle}
-                  class="p-1.5 text-gray-600 hover:text-brand hover:bg-white rounded focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-                  aria-label="Toggle sort order: {sortOrder === 'asc' ? 'ascending' : 'descending'}"
-                  title="{sortOrder === 'asc' ? 'Ascending' : 'Descending'}"
-                >
-                  {#if sortOrder === 'asc'}
-                    <!-- Ascending icon (A→Z, 1→9) -->
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-                    </svg>
-                  {:else}
-                    <!-- Descending icon (Z→A, 9→1) -->
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4" />
-                    </svg>
-                  {/if}
-                </button>
-              {/if}
-            </div>
-          {/if}
-          
-          <!-- Clear filters button -->
-          {#if hasFilters}
+        </select>
+      {/each}
+
+      {#if showSort && sortOptions.length > 0}
+        <div class="flex h-9 items-center rounded-lg border border-line bg-surface">
+          <select value={sortBy} onchange={handleSortByChange} class="h-full rounded-lg border-0 bg-transparent py-0 pr-8 pl-2.5 text-sm text-ink focus:ring-accent" aria-label="Sort by">
+            <option value="">Sort by...</option>
+            {#each sortOptions as option}
+              <option value={option.value}>{option.label}</option>
+            {/each}
+          </select>
+          {#if sortBy}
             <button
               type="button"
-              onclick={handleClearFilters}
-              class="px-3 py-2 bg-white border border-gray-300 text-gray-700 text-sm rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand whitespace-nowrap"
+              onclick={handleSortOrderToggle}
+              class="mr-0.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              aria-label="Toggle sort order: {sortOrder === 'asc' ? 'ascending' : 'descending'}"
+              title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
             >
-              Clear Filters
-              <span class="ml-1.5 inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white bg-brand rounded-full">
-                {filterCount}
-              </span>
+              <Icon name={sortOrder === 'asc' ? 'chevronUp' : 'chevronDown'} size={16} />
             </button>
           {/if}
         </div>
-      </div>
+      {/if}
+
+      {#if hasFilters}
+        <button type="button" onclick={handleClearFilters} class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent">
+          Clear Filters
+          <span class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{filterCount}</span>
+        </button>
+      {/if}
     </div>
   </div>
 </div>
-

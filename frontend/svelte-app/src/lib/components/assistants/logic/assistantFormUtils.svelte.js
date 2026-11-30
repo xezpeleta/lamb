@@ -110,7 +110,7 @@ export function highlightPlaceholders(text, placeholders) {
 		const escapedPlaceholder = escapeHtml(placeholder);
 		result = result.replace(
 			new RegExp(escapedPlaceholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'),
-			`<span class="bg-blue-100 text-blue-800 font-medium px-1 rounded">${escapedPlaceholder}</span>`
+			`<span class="bg-accent-soft text-accent font-medium px-1 rounded">${escapedPlaceholder}</span>`
 		);
 	}
 	return result;

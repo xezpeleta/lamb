@@ -13,6 +13,7 @@
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
     import FilterBar from '$lib/components/common/FilterBar.svelte';
     import Pagination from '$lib/components/common/Pagination.svelte';
+    import { Alert, Badge, Button, EmptyState, Icon, Menu, PageHeader, Spinner, Tabs } from '$lib/ui';
 
     const dispatch = createEventDispatcher();
 
@@ -116,6 +117,42 @@
         applyFiltersAndPagination();
     }
 
+    function handleItemsPerPageChange(event) {
+        itemsPerPage = event.detail.itemsPerPage;
+        currentPage = 1;
+        applyFiltersAndPagination();
+    }
+
+    function handleClearFilters() {
+        searchTerm = '';
+        sortBy = 'created_at';
+        sortOrder = 'desc';
+        currentPage = 1;
+        applyFiltersAndPagination();
+    }
+
+    /** Row menu: what the teacher can do with one library. */
+    function rowActions(lib) {
+        /** @type {{ id: string, label: string, danger?: boolean, separatorBefore?: boolean }[]} */
+        const actions = [{ id: 'view', label: $_('libraries.view', { default: 'View' }) }];
+        if (currentTab === 'my') {
+            actions.push({
+                id: 'share',
+                label: lib.is_shared
+                    ? $_('libraries.sharing.makePrivate', { default: 'Make private' })
+                    : $_('libraries.sharing.shareWithOrg', { default: 'Share with organization' })
+            });
+            actions.push({ id: 'delete', label: $_('libraries.delete', { default: 'Delete' }), danger: true, separatorBefore: true });
+        }
+        return actions;
+    }
+
+    function runAction(lib, action) {
+        if (action === 'view') viewLibrary(lib.id);
+        else if (action === 'share') handleToggleSharing(lib);
+        else if (action === 'delete') requestDelete(lib);
+    }
+
     function viewLibrary(id) {
         dispatch('view', { id });
     }
@@ -173,153 +210,120 @@
     }
 </script>
 
-<div class="bg-white shadow rounded-lg overflow-hidden">
-    <div class="px-4 py-4 sm:px-6 flex items-center justify-between border-b border-gray-200">
-        <div class="flex gap-4">
-            <button
-                type="button"
-                class="text-sm font-medium pb-1 border-b-2 {currentTab === 'my' ? 'border-[#2271b3] text-[#2271b3]' : 'border-transparent text-gray-500 hover:text-gray-700'}"
-                onclick={() => handleTabSwitch('my')}
-            >
-                {$_('libraries.myLibraries', { default: 'My Libraries' })}
-                <span class="ml-1 text-xs text-gray-400">({ownedLibraries.length})</span>
-            </button>
-            <button
-                type="button"
-                class="text-sm font-medium pb-1 border-b-2 {currentTab === 'shared' ? 'border-[#2271b3] text-[#2271b3]' : 'border-transparent text-gray-500 hover:text-gray-700'}"
-                onclick={() => handleTabSwitch('shared')}
-            >
-                {$_('libraries.sharedLibraries', { default: 'Shared' })}
-                <span class="ml-1 text-xs text-gray-400">({sharedLibraries.length})</span>
-            </button>
-        </div>
-        <button
-            type="button"
-            onclick={() => createModal.open()}
-            class="inline-flex items-center px-3 py-2 text-sm font-medium text-white rounded-md shadow-sm bg-[#2271b3] hover:bg-[#195a91]"
-        >
-            + {$_('libraries.createNew', { default: 'New Library' })}
-        </button>
-    </div>
+<div class="flex flex-col gap-5">
+    <PageHeader
+        title={$_('libraries.pageTitle', { default: 'Libraries' })}
+        description={$_('libraries.pageDescription', { default: 'Manage your document libraries.' })}
+    >
+        {#snippet actions()}
+            <Button variant="primary" onclick={() => createModal.open()}>
+                <Icon name="plus" />{$_('libraries.createNew', { default: 'New Library' })}
+            </Button>
+        {/snippet}
+    </PageHeader>
+
+    <Tabs
+        label={$_('libraries.pageTitle', { default: 'Libraries' })}
+        tabs={[
+            { id: 'my', label: $_('libraries.myLibraries', { default: 'My Libraries' }) },
+            { id: 'shared', label: $_('libraries.sharedLibraries', { default: 'Shared' }) }
+        ]}
+        value={currentTab}
+        onchange={handleTabSwitch}
+    />
 
     {#if successMessage}
-        <div class="px-4 py-3 bg-green-50 border-b border-green-100 text-sm text-green-700" role="status">{successMessage}</div>
+        <Alert tone="success">{successMessage}</Alert>
     {/if}
 
     {#if currentTabLibraries.length > 0}
-        <div class="px-4 py-3 border-b border-gray-100">
-            <FilterBar
-                bind:searchTerm
-                on:search={handleSearchChange}
-                on:sort={handleSortChange}
-                sortOptions={[
-                    { value: 'name', label: $_('libraries.name', { default: 'Name' }) },
-                    { value: 'created_at', label: $_('libraries.createdAt', { default: 'Created' }) },
-                ]}
-                {sortBy}
-                {sortOrder}
-            />
-        </div>
+        <FilterBar
+            searchPlaceholder={$_('libraries.searchPlaceholder', { default: 'Search libraries...' })}
+            searchValue={searchTerm}
+            filters={[]}
+            filterValues={{}}
+            sortOptions={[
+                { value: 'name', label: $_('libraries.name', { default: 'Name' }) },
+                { value: 'created_at', label: $_('libraries.createdAt', { default: 'Created' }) }
+            ]}
+            {sortBy}
+            {sortOrder}
+            on:searchChange={handleSearchChange}
+            on:sortChange={handleSortChange}
+            on:clearFilters={handleClearFilters}
+        />
     {/if}
 
     {#if loading}
-        <div class="p-6 text-center">
-            <div class="animate-pulse text-gray-500">{$_('libraries.loading', { default: 'Loading libraries...' })}</div>
-        </div>
+        <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status">
+            <Spinner />{$_('libraries.loading', { default: 'Loading libraries...' })}
+        </p>
     {:else if error}
-        <div class="p-6 text-center" role="alert">
-            <p class="text-red-500">{error}</p>
-            <button
-                onclick={() => loadLibraries()}
-                class="mt-3 px-4 py-2 text-sm font-medium text-white rounded-md bg-[#2271b3] hover:bg-[#195a91]"
-            >
-                {$_('common.retry', { default: 'Retry' })}
-            </button>
-        </div>
-    {:else if displayLibraries.length === 0}
-        <div class="p-6 text-center text-gray-500">
-            {#if currentTabLibraries.length === 0}
-                {currentTab === 'my'
-                    ? $_('libraries.noOwned', { default: 'You have no libraries yet. Create one to get started!' })
-                    : $_('libraries.noShared', { default: 'No shared libraries available.' })}
-            {:else}
-                {$_('libraries.noResults', { default: 'No libraries match your search.' })}
-            {/if}
-        </div>
+        <Alert tone="danger">
+            {error}
+            {#snippet actions()}
+                <Button size="sm" onclick={() => loadLibraries()}>{$_('common.retry', { default: 'Retry' })}</Button>
+            {/snippet}
+        </Alert>
     {:else}
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.name', { default: 'Name' })}</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.items.title', { default: 'Items' })}</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.sharing.label', { default: 'Sharing' })}</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{$_('libraries.createdAt', { default: 'Created' })}</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">{$_('libraries.actions', { default: 'Actions' })}</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
+        <div class="rounded-xl border border-line bg-surface">
+            {#if displayLibraries.length === 0}
+                {#if currentTabLibraries.length === 0}
+                    <EmptyState
+                        title={currentTab === 'my'
+                            ? $_('libraries.noOwned', { default: 'You have no libraries yet. Create one to get started!' })
+                            : $_('libraries.noShared', { default: 'No shared libraries available.' })}
+                    />
+                {:else}
+                    <EmptyState title={$_('libraries.noResults', { default: 'No libraries match your search.' })}>
+                        <Button onclick={handleClearFilters}>{$_('common.clearFilters', { default: 'Clear filters' })}</Button>
+                    </EmptyState>
+                {/if}
+            {:else}
+                <ul>
                     {#each displayLibraries as lib (lib.id)}
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-4 py-3">
+                        <li class="relative flex items-center gap-4 border-b border-line px-5 py-3 first:rounded-t-xl last:rounded-b-xl last:border-b-0 hover:bg-canvas">
+                            <div class="min-w-0 flex-1">
                                 <button
                                     type="button"
                                     onclick={() => viewLibrary(lib.id)}
-                                    class="text-left font-medium text-[#2271b3] hover:underline bg-transparent border-0 cursor-pointer p-0"
+                                    class="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-ink after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-accent"
+                                    title={lib.name}
                                 >
                                     {lib.name}
                                 </button>
-                                {#if lib.description}
-                                    <p class="text-xs text-gray-500 mt-0.5 truncate max-w-xs">{lib.description}</p>
-                                {/if}
-                            </td>
-                            <td class="px-4 py-3 text-sm text-gray-500">{lib.item_count ?? ''}</td>
-                            <td class="px-4 py-3">
+                                <p class="truncate text-sm text-muted">
+                                    {#if lib.item_count != null}<span class="tabular-nums">{$_('libraries.itemCount', { values: { count: lib.item_count }, default: `${lib.item_count} items` })}</span>{#if lib.description}{' · '}{/if}{/if}{lib.description || ''}
+                                </p>
+                            </div>
+                            <div class="hidden shrink-0 items-center gap-1.5 sm:flex">
                                 {#if currentTab === 'my'}
-                                    <button
-                                        type="button"
-                                        onclick={() => handleToggleSharing(lib)}
-                                        class="text-xs px-2 py-1 rounded border {lib.is_shared ? 'border-green-300 text-green-700 bg-green-50 hover:bg-green-100' : 'border-gray-300 text-gray-600 bg-gray-50 hover:bg-gray-100'}"
-                                    >
-                                        {lib.is_shared
-                                            ? $_('libraries.sharing.shared', { default: 'Shared' })
-                                            : $_('libraries.sharing.private', { default: 'Private' })}
-                                    </button>
-                                {:else}
-                                    <span class="text-xs text-gray-500">
-                                        {lib.owner_name || lib.owner_email || ''}
-                                    </span>
+                                    {#if lib.is_shared}
+                                        <Badge tone="success">{$_('libraries.sharing.shared', { default: 'Shared' })}</Badge>
+                                    {:else}
+                                        <Badge>{$_('libraries.sharing.private', { default: 'Private' })}</Badge>
+                                    {/if}
+                                {:else if lib.owner_name || lib.owner_email}
+                                    <span class="max-w-40 truncate text-sm text-muted" title={$_('libraries.owner', { default: 'Owner' })}>{lib.owner_name || lib.owner_email}</span>
                                 {/if}
-                            </td>
-                            <td class="px-4 py-3 text-sm text-gray-500">{formatDate(lib.created_at)}</td>
-                            <td class="px-4 py-3 text-right">
-                                <button
-                                    type="button"
-                                    onclick={() => viewLibrary(lib.id)}
-                                    class="text-sm text-[#2271b3] hover:underline mr-3"
-                                >
-                                    {$_('libraries.view', { default: 'View' })}
-                                </button>
-                                {#if currentTab === 'my'}
-                                    <button
-                                        type="button"
-                                        onclick={() => requestDelete(lib)}
-                                        class="text-sm text-red-600 hover:text-red-900"
-                                    >
-                                        {$_('libraries.delete', { default: 'Delete' })}
-                                    </button>
-                                {/if}
-                            </td>
-                        </tr>
+                            </div>
+                            <span class="hidden w-28 shrink-0 text-sm whitespace-nowrap text-muted tabular-nums md:block" title={$_('libraries.createdAt', { default: 'Created' })}>{formatDate(lib.created_at)}</span>
+                            <Menu class="shrink-0" label={$_('libraries.actions', { default: 'Actions' })} items={rowActions(lib)} onselect={(action) => runAction(lib, action)} />
+                        </li>
                     {/each}
-                </tbody>
-            </table>
+                </ul>
+            {/if}
         </div>
 
         {#if totalPages > 1}
-            <div class="px-4 py-3 border-t border-gray-100">
-                <Pagination {currentPage} {totalPages} {totalItems} {itemsPerPage} on:pageChange={handlePageChange} />
-            </div>
+            <Pagination
+                {currentPage}
+                {totalPages}
+                {totalItems}
+                {itemsPerPage}
+                on:pageChange={handlePageChange}
+                on:itemsPerPageChange={handleItemsPerPageChange}
+            />
         {/if}
     {/if}
 </div>

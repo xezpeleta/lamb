@@ -559,7 +559,8 @@ async def get_current_user(auth: AuthContext = Depends(get_auth_context)):
             "organization_role": auth.organization_role,
             "launch_url": launch_url,
             # Shown at the top right of LAMB Creator; the switcher appears with more than one (#562)
-            "organization": {"id": auth.organization.get("id"), "name": auth.organization.get("name")},
+            "organization": {"id": auth.organization.get("id"), "name": auth.organization.get("name"),
+                             "slug": auth.organization.get("slug")},
             "lti_organizations": await run_in_threadpool(_lti_organizations, auth),
         }
     }

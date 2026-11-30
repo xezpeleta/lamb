@@ -358,9 +358,7 @@ test.describe.serial("Org-Admin Comprehensive Smoke Test", () => {
     await waitForPageReady(page);
 
     // Click the API tab
-    const apiTab = page.getByRole("button", { name: /api/i })
-      .or(page.getByRole("tab", { name: /api/i }))
-      .or(page.locator("a, button, [role=\"tab\"]").filter({ hasText: /api/i }));
+    const apiTab = page.getByRole("tab", { name: /api/i });
 
     if (await apiTab.count()) {
       await apiTab.first().click();
@@ -380,9 +378,7 @@ test.describe.serial("Org-Admin Comprehensive Smoke Test", () => {
     await waitForPageReady(page);
 
     // Click the KB tab
-    const kbTab = page.getByRole("button", { name: /knowledge|kb/i })
-      .or(page.getByRole("tab", { name: /knowledge|kb/i }))
-      .or(page.locator("a, button, [role=\"tab\"]").filter({ hasText: /knowledge|kb/i }));
+    const kbTab = page.getByRole("tab", { name: /knowledge|kb/i });
 
     if (await kbTab.count()) {
       await kbTab.first().click();
@@ -402,9 +398,7 @@ test.describe.serial("Org-Admin Comprehensive Smoke Test", () => {
     await waitForPageReady(page);
 
     // Click the Assistant Defaults tab
-    const defaultsTab = page.getByRole("button", { name: /defaults|assistant defaults/i })
-      .or(page.getByRole("tab", { name: /defaults|assistant defaults/i }))
-      .or(page.locator("a, button, [role=\"tab\"]").filter({ hasText: /defaults/i }));
+    const defaultsTab = page.getByRole("tab", { name: /defaults|assistant defaults/i });
 
     if (await defaultsTab.count()) {
       await defaultsTab.first().click();
@@ -419,13 +413,13 @@ test.describe.serial("Org-Admin Comprehensive Smoke Test", () => {
   });
 
   test("Settings — LTI Creator tab loads with configuration", async ({ page }) => {
-    await goToView(page, "settings");
+    // LTI Creator is in the LMS group, with its own address
+    await page.goto(`org/${TEST_ORG}/lti-creator`);
+    await page.waitForLoadState("networkidle");
     await waitForPageReady(page);
 
     // Click the LTI Creator tab
-    const ltiTab = page.getByRole("button", { name: /lti creator/i })
-      .or(page.getByRole("tab", { name: /lti/i }))
-      .or(page.locator("a, button, [role=\"tab\"]").filter({ hasText: /lti creator|lti/i }));
+    const ltiTab = page.getByRole("tab", { name: /lti creator/i });
 
     if (await ltiTab.count()) {
       await ltiTab.first().click();

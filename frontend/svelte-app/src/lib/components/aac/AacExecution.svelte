@@ -3,6 +3,7 @@
     import { apiJson } from '$lib/services/apiClient';
     import { openSavedResult, openTaskResult } from '$lib/services/frontendManage';
     import { executionText } from '$lib/utils/aacExecutionText';
+    import { Button } from '$lib/ui';
     /** @type {{sessionId:string, execution?:any, language?:string, busy?:boolean, refresh?:()=>Promise<void>, restore?:(id:string)=>void}} */
     let { sessionId, execution = null, language = 'en', busy = false, refresh = async () => {}, restore = () => {} } = $props();
     let error = $state('');
@@ -35,50 +36,40 @@
 </script>
 
 {#if execution}
-<section class="execution" aria-label={labels.execution}>
-    <div class="controls">
-        <label>{labels.mode}
-            <select value={execution.mode} disabled={busy || saving} onchange={(e) => setting({mode: e.currentTarget.value})}>
+<section class="flex flex-col gap-2 border-b border-line px-3 py-2 font-mono text-xs text-muted" aria-label={labels.execution}>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <label class="flex items-center gap-1.5">{labels.mode}
+            <select class="rounded-md border border-line bg-surface py-0.5 pr-7 pl-2 font-mono text-xs text-ink focus:border-ai focus:ring-1 focus:ring-ai disabled:opacity-50" value={execution.mode} disabled={busy || saving} onchange={(e) => setting({mode: e.currentTarget.value})}>
                 <option value="auto">{labels.auto}</option><option value="guided">{labels.guided}</option>
             </select>
         </label>
-        <span>{labels.calls}: {execution.calls}/{execution.call_limit} · {labels.tools}: {execution.tools}</span>
-        <button disabled={busy || saving} onclick={() => setting({new_task: true})}>{labels.newTask}</button>
-        {#if execution.changes}<button disabled={busy} onclick={history}>{labels.changes}</button>{/if}
+        <span class="tabular-nums">{labels.calls}: {execution.calls}/{execution.call_limit} · {labels.tools}: {execution.tools}</span>
+        <span class="ml-auto flex flex-wrap items-center gap-1">
+            <Button size="sm" variant="ghost" class="font-sans text-muted focus-visible:outline-ai!" disabled={busy || saving} onclick={() => setting({new_task: true})}>{labels.newTask}</Button>
+            {#if execution.changes}<Button size="sm" variant="ghost" class="font-sans text-muted focus-visible:outline-ai!" disabled={busy} aria-expanded={!!changes} onclick={history}>{labels.changes}</Button>{/if}
+        </span>
     </div>
     {#if execution.plan && execution.status !== 'completed'}
-        <div class="plan-title">{execution.plan.title}</div>
-        <ol>{#each execution.steps || [] as step}<li>{step.title} <span>{labels[step.status] || step.status}</span></li>{/each}</ol>
+        <details open>
+            <summary class="cursor-pointer font-sans font-semibold text-ink">{execution.plan.title}</summary>
+            <ol class="mt-1 flex max-h-32 list-decimal flex-col gap-0.5 overflow-y-auto pl-5">{#each execution.steps || [] as step}<li><span class="text-ink">{step.title}</span> <span class="ml-1">{labels[step.status] || step.status}</span></li>{/each}</ol>
+        </details>
     {/if}
     {#if (report || execution.result) && execution.status === 'completed'}
-        <div class="result"><strong>{resultTitle}</strong> <button class="primary" onclick={show}>{report?.destination?.tab === 'analysis' ? analysisText(language).showReport : labels.showMe}</button></div>
+        <div class="flex flex-wrap items-center gap-2 font-sans"><strong class="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{resultTitle}</strong> <Button size="sm" variant="ai" class="focus-visible:outline-ai!" onclick={show}>{report?.destination?.tab === 'analysis' ? analysisText(language).showReport : labels.showMe}</Button></div>
     {/if}
     {#if changes}
-        <div class="changes">
+        <div class="flex max-h-72 flex-col gap-1 overflow-y-auto border-t border-line pt-2">
             {#each changes as change}
-                <button onclick={() => selected = selected?.id === change.id ? null : change}>{change.action} · {labels[change.status] || change.status}</button>
+                <button type="button" aria-expanded={selected?.id === change.id} class="cursor-pointer rounded-md px-2 py-1 text-left hover:bg-sunken focus-visible:outline-2 focus-visible:outline-ai {selected?.id === change.id ? 'bg-sunken text-ink' : ''}" onclick={() => selected = selected?.id === change.id ? null : change}>{change.action} · {labels[change.status] || change.status}</button>
             {/each}
             {#if selected}
-                <p>{labels.previous}</p><pre>{JSON.stringify(selected.before?.fields || selected.before, null, 2)}</pre>
-                <p>{labels.current}</p><pre>{JSON.stringify(selected.after?.fields || selected.after, null, 2)}</pre>
-                {#if selected.restorable}<button disabled={busy} onclick={() => restore(selected.id)}>{labels.restore}</button>{/if}
+                <p class="mt-1 font-sans font-semibold text-ink">{labels.previous}</p><pre class="rounded-md bg-sunken p-2 whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{JSON.stringify(selected.before?.fields || selected.before, null, 2)}</pre>
+                <p class="mt-1 font-sans font-semibold text-ink">{labels.current}</p><pre class="rounded-md bg-sunken p-2 whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{JSON.stringify(selected.after?.fields || selected.after, null, 2)}</pre>
+                {#if selected.restorable}<div><Button size="sm" class="font-sans focus-visible:outline-ai!" disabled={busy} onclick={() => restore(selected.id)}>{labels.restore}</Button></div>{/if}
             {/if}
         </div>
     {/if}
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error}<p role="alert" class="font-sans text-danger">{error}</p>{/if}
 </section>
 {/if}
-
-<style>
-    .execution { padding: .55rem .75rem; border-bottom: 1px solid #94a3b8; font-size: .78rem; color: inherit; }
-    .controls, .result { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-    button, select { border: 1px solid #94a3b8; border-radius: .35rem; padding: .25rem .45rem; background: transparent; color: inherit; }
-    button:disabled, select:disabled { opacity: .5; }
-    .primary { background: #1d4ed8; color: white; }
-    ol { margin: .4rem 0 .4rem 1.2rem; list-style: decimal; max-height: 8rem; overflow: auto; }
-    li span { opacity: .7; margin-left: .4rem; }
-    .plan-title { margin-top: .5rem; font-weight: 600; }
-    .changes { margin-top: .5rem; max-height: 18rem; overflow: auto; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; margin: .25rem 0 .6rem; }
-    [role=alert] { color: #dc2626; margin-top: .4rem; }
-</style>

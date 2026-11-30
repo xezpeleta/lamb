@@ -98,3 +98,38 @@ export function formatDateForTable(timestamp) {
   return formatDate(timestamp, { includeTime: true, relative: false });
 }
 
+
+/**
+ * A date the way a person would say it, in the language of the interface: "5 minutes ago",
+ * "yesterday", "3 days ago" within the last week; after that the day ("17 Nov", with the year
+ * when it is not this one). The exact moment belongs in a title next to it.
+ * @param {number|null|undefined} timestamp - Unix timestamp in seconds
+ * @param {string|null|undefined} [locale] - 'en', 'es', 'ca', 'eu'...; the browser's when omitted
+ * @param {Date} [now] - the present, for tests
+ * @returns {string} '-' if the timestamp is not a date
+ */
+export function formatDateHuman(timestamp, locale, now = new Date()) {
+  if (!timestamp) return '-';
+  const date = new Date(timestamp * 1000);
+  if (isNaN(date.getTime())) return '-';
+  const language = locale || undefined;
+  try {
+    const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+    const elapsed = Math.abs(seconds);
+    if (elapsed < 7 * 86400) {
+      const relative = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+      if (elapsed < 60) return relative.format(0, 'second');
+      if (elapsed < 3600) return relative.format(Math.trunc(seconds / 60), 'minute');
+      if (elapsed < 86400) return relative.format(Math.trunc(seconds / 3600), 'hour');
+      return relative.format(Math.trunc(seconds / 86400), 'day');
+    }
+    return new Intl.DateTimeFormat(language, {
+      day: 'numeric',
+      month: 'short',
+      ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' })
+    }).format(date);
+  } catch (_) {
+    // A language the browser has no formats for.
+    return formatDate(timestamp, { includeTime: false });
+  }
+}

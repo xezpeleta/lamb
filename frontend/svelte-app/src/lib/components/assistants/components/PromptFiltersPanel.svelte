@@ -1,5 +1,6 @@
 <script>
 	import { _ } from '$lib/i18n';
+	import { Button, Icon, Spinner } from '$lib/ui';
 	import { getApiUrl } from '$lib/config';
 	/** @type {{definition?: any, isAdvancedMode?: boolean, systemPrompt?: string, processor?: string, onchange?: () => void}} */
 	let { definition = $bindable(null), isAdvancedMode = false, systemPrompt = '', processor = '', onchange } = $props();
@@ -49,37 +50,43 @@
 </script>
 
 {#if isAdvancedMode}
-	<fieldset class="border p-4 rounded-md mb-4 space-y-3">
-		<legend class="text-lg font-medium text-brand px-1">{$_('assistants.form.filters.title')}</legend>
-		<p class="text-sm text-gray-600">{$_('assistants.form.filters.description')}</p>
-		<code class="block text-sm">{'{{RANDOM:25-70}}'}</code>
+	<fieldset class="flex flex-col gap-3">
+		<legend class="mb-1.5 text-sm font-semibold text-ink">{$_('assistants.form.filters.title')}</legend>
+		<p class="text-xs text-muted">
+			{$_('assistants.form.filters.description')}
+			<code class="ml-1 rounded bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink">{'{{RANDOM:25-70}}'}</code>
+		</p>
 		{#if !supported}
-			<p role="alert" class="text-red-700">{$_('assistants.form.filters.unsupported')}</p>
+			<p role="alert" class="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{$_('assistants.form.filters.unsupported')}</p>
 		{:else}
-			<ol class="space-y-2">
-				{#each items as item, index (item.id)}
-					<li class="border rounded p-2 space-y-2">
-						<label class="flex items-center gap-2">
-							<input type="checkbox" checked={item.enabled} onchange={(event) => change(items.map((entry, i) => i === index ? {...entry, enabled: event.currentTarget.checked} : entry))} />
-							<span>{index + 1}. {item.type === 'random' ? $_('assistants.form.filters.random') : item.type}</span>
-						</label>
-						<div class="flex gap-2 text-sm">
-							<button class="border rounded px-2 py-1 disabled:opacity-40" type="button" disabled={index === 0} onclick={() => move(index, -1)} aria-label={`${$_('assistants.form.filters.up')} ${index + 1}`}>{$_('assistants.form.filters.up')}</button>
-							<button class="border rounded px-2 py-1 disabled:opacity-40" type="button" disabled={index === items.length - 1} onclick={() => move(index, 1)} aria-label={`${$_('assistants.form.filters.down')} ${index + 1}`}>{$_('assistants.form.filters.down')}</button>
-							<button class="border rounded px-2 py-1" type="button" onclick={() => change(items.filter((_, i) => i !== index))} aria-label={`${$_('assistants.form.filters.remove')} ${index + 1}`}>{$_('assistants.form.filters.remove')}</button>
-						</div>
-					</li>
-				{/each}
-			</ol>
-			<button class="border rounded px-3 py-1" type="button" disabled={items.length >= 20} onclick={add}>{$_('assistants.form.filters.add')}</button>
-			<button class="border rounded px-3 py-1" type="button" disabled={loading || !active} onclick={sample}>{$_('assistants.form.filters.preview')}</button>
+			{#if items.length}
+				<ol class="rounded-lg border border-line">
+					{#each items as item, index (item.id)}
+						<li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-3 py-2 last:border-b-0">
+							<label class="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
+								<input type="checkbox" class="rounded border-line text-accent focus:ring-accent" checked={item.enabled} onchange={(event) => change(items.map((entry, i) => i === index ? {...entry, enabled: event.currentTarget.checked} : entry))} />
+								<span>{index + 1}. {item.type === 'random' ? $_('assistants.form.filters.random') : item.type}</span>
+							</label>
+							<div class="flex flex-wrap gap-1">
+								<Button variant="ghost" size="sm" disabled={index === 0} onclick={() => move(index, -1)} aria-label={`${$_('assistants.form.filters.up')} ${index + 1}`}>{$_('assistants.form.filters.up')}</Button>
+								<Button variant="ghost" size="sm" disabled={index === items.length - 1} onclick={() => move(index, 1)} aria-label={`${$_('assistants.form.filters.down')} ${index + 1}`}>{$_('assistants.form.filters.down')}</Button>
+								<Button variant="ghost" size="sm" onclick={() => change(items.filter((_, i) => i !== index))} aria-label={`${$_('assistants.form.filters.remove')} ${index + 1}`}>{$_('assistants.form.filters.remove')}</Button>
+							</div>
+						</li>
+					{/each}
+				</ol>
+			{/if}
+			<div class="flex flex-wrap gap-2">
+				<Button size="sm" disabled={items.length >= 20} onclick={add}><Icon name="plus" size={14} />{$_('assistants.form.filters.add')}</Button>
+				<Button size="sm" disabled={loading || !active} onclick={sample}>{#if loading}<Spinner size={13} />{/if}{$_('assistants.form.filters.preview')}</Button>
+			</div>
 		{/if}
-		{#if error}<p role="alert" class="text-red-700">{error}</p>{/if}
+		{#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
 		{#if preview !== null}
-			<p class="text-sm text-gray-600">{$_('assistants.form.filters.sampleOnly')}</p>
-			<pre class="whitespace-pre-wrap break-words bg-gray-50 p-3 rounded text-sm" aria-label={$_('assistants.form.filters.preview')}>{preview}</pre>
+			<p class="text-xs text-muted">{$_('assistants.form.filters.sampleOnly')}</p>
+			<pre class="rounded-lg bg-canvas p-3 font-mono text-xs break-words whitespace-pre-wrap text-ink" aria-label={$_('assistants.form.filters.preview')}>{preview}</pre>
 		{/if}
 	</fieldset>
 {:else if active || !supported}
-	<p class="mb-3 text-sm text-brand">{$_('assistants.form.filters.active', {values: {count: active}})}</p>
+	<p class="text-sm text-muted">{$_('assistants.form.filters.active', {values: {count: active}})}</p>
 {/if}

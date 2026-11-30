@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { _ } from '$lib/i18n';
 	import { readActivity, activityReturnUrl } from '$lib/session/activityReturn';
+	import { Button, Icon } from '$lib/ui';
 
 	/** @type {import('$lib/session/activityReturn').ActivityReturn | null} */
 	let activity = $state(null);
@@ -30,24 +31,14 @@
 </script>
 
 {#if activity}
-	<div class="activity-return-bar" role="status">
-		<span>
+	<div role="status" class="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-sunken px-4 py-1.5 text-sm text-ink">
+		<span class="min-w-0 text-center [overflow-wrap:anywhere]">
 			{activity.title
 				? $_('ltiSession.cameFromCourse', { values: { course: activity.title }, default: 'You came from the activity in {course}' })
 				: $_('ltiSession.cameFromActivity', { default: 'You came from an activity in your LMS' })}
 		</span>
-		<button type="button" onclick={back} disabled={leaving}>
-			{$_('ltiSession.backToActivity', { default: 'Back to the activity' })}
-		</button>
+		<Button size="sm" onclick={back} disabled={leaving}>
+			<Icon name="arrowLeft" size={14} />{$_('ltiSession.backToActivity', { default: 'Back to the activity' })}
+		</Button>
 	</div>
 {/if}
-
-<style>
-	.activity-return-bar { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; align-items: center; justify-content: center;
-		padding: 0.375rem 1rem; background: #eaf2fa; border-bottom: 1px solid #c7dcef; color: #173f64; font-size: 0.875rem; }
-	.activity-return-bar span { min-width: 0; overflow-wrap: anywhere; text-align: center; }
-	.activity-return-bar button { background: #173f64; color: #fff; border-radius: 0.375rem; padding: 0.25rem 0.75rem;
-		font-weight: 600; white-space: nowrap; }
-	.activity-return-bar button:hover { background: #2271b3; }
-	.activity-return-bar button:disabled { opacity: 0.6; }
-</style>

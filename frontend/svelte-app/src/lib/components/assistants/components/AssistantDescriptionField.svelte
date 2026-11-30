@@ -1,6 +1,7 @@
 <!-- src/lib/components/assistants/AssistantDescriptionField.svelte -->
 <script>
 	import { _ } from '$lib/i18n';
+	import { Button, Icon, Spinner, inputClass } from '$lib/ui';
 	import { apiFetch } from '$lib/services/apiClient';
 
 	const GENERATE_DESCRIPTION_TIMEOUT_MS = 15000;
@@ -77,43 +78,33 @@
 	}
 </script>
 
-<div>
-	<label for="assistant-description" class="block text-sm font-medium text-gray-700">
-		{$_('assistants.form.description.label', { default: 'Description' })}
-	</label>
-	<div class="mt-1 flex rounded-md shadow-sm">
-		<textarea
-			id="assistant-description"
-			name="description"
-			bind:value
-			oninput={oninput}
-			rows="3"
-			disabled={false}
-			maxlength="500"
-			class="flex-1 block w-full px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-brand focus:border-brand sm:text-sm bg-white text-gray-900"
-			placeholder={$_('assistants.form.description.placeholder', {
-				default: 'A brief summary of the assistant'
-			})}
-		></textarea>
-		<button
-			type="button"
-			onclick={handleGenerateDescription}
-			disabled={generatingDescription}
-			class="relative -ml-px inline-flex items-center space-x-2 rounded-r-md border border-gray-300 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-		>
-			<span
-				>{generatingDescription
-					? $_('assistants.form.description.generating', { default: 'Generating...' })
-					: $_('assistants.form.description.generateButton', { default: 'Generate' })}</span
-			>
-		</button>
+<div class="flex flex-col gap-1.5">
+	<div class="flex items-end justify-between gap-3">
+		<label for="assistant-description" class="text-sm font-semibold text-ink">
+			{$_('assistants.form.description.label', { default: 'Description' })}
+		</label>
+		<Button variant="ai" size="sm" onclick={handleGenerateDescription} disabled={generatingDescription}>
+			{#if generatingDescription}<Spinner size={13} />{:else}<Icon name="spark" size={14} />{/if}
+			{generatingDescription
+				? $_('assistants.form.description.generating', { default: 'Generating...' })
+				: $_('assistants.form.description.generateButton', { default: 'Generate' })}
+		</Button>
 	</div>
-	<p class="mt-1 text-xs text-gray-500">
-		{$_('assistants.form.description.help', {
-			default: 'Click Generate after filling in name and prompts.'
-		})}
-	</p>
+	<textarea
+		id="assistant-description"
+		name="description"
+		bind:value
+		oninput={oninput}
+		rows="3"
+		maxlength="500"
+		class={inputClass}
+		placeholder={$_('assistants.form.description.placeholder', { default: 'A brief summary of the assistant' })}
+	></textarea>
 	{#if descriptionError}
-		<p class="mt-1 text-sm text-red-600">{descriptionError}</p>
+		<p role="alert" class="text-xs text-danger">{descriptionError}</p>
+	{:else}
+		<p class="text-xs text-muted">
+			{$_('assistants.form.description.help', { default: 'Click Generate after filling in name and prompts.' })}
+		</p>
 	{/if}
 </div>

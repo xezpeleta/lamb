@@ -88,7 +88,7 @@
   }
 </script>
 
-<div class="max-w-md mx-auto bg-white shadow-md rounded-lg overflow-hidden">
+<div class="max-w-md mx-auto bg-surface border border-line rounded-xl overflow-hidden">
   <div class="p-6">
     <h1 class="text-2xl font-bold mb-6">{localeLoaded ? $_('auth.loginTitle') : 'Login'}</h1>
     <form onsubmit={submitLogin} class="space-y-4">
@@ -99,7 +99,7 @@
           id="email" 
           bind:value={email} 
           required
-          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand focus:border-brand"
+          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
         />
       </div>
       
@@ -110,12 +110,12 @@
           id="password" 
           bind:value={password} 
           required
-          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand focus:border-brand"
+          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
         />
       </div>
       
       {#if message}
-        <div class={`p-3 rounded-md ${success ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+        <div class={`p-3 rounded-md ${success ? 'bg-accent-soft text-accent' : 'bg-danger-soft text-danger'}`}>
           {message}
         </div>
       {/if}
@@ -123,7 +123,7 @@
       <button 
         type="submit" 
         disabled={loading}
-        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-brand hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50"
+        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg text-sm font-semibold text-accent-ink bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50"
       >
         {#if loading}
           <span>{localeLoaded ? $_('auth.loading') : 'Loading...'}</span>
@@ -133,12 +133,12 @@
       </button>
       
       <div class="text-center mt-4">
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-muted">
           {localeLoaded ? $_('auth.noAccount') : "Don't have an account?"}
           <button 
             type="button" 
             onclick={showSignup} 
-            class="text-brand hover:text-brand-hover font-medium"
+            class="text-accent hover:text-accent-hover font-medium"
           >
             {localeLoaded ? $_('auth.signupLink') : 'Sign up'}
           </button>

@@ -84,7 +84,7 @@ test.describe.serial("Knowledge Base Delete Modal", () => {
     await expect(kbRow).toBeVisible({ timeout: UI_MEDIUM });
 
     // Find the Delete button - use text selector for reliability
-    const deleteButton = kbRow.locator("button.text-red-600", { hasText: /delete/i });
+    const deleteButton = kbRow.getByRole("button", { name: "Delete" });
     await expect(deleteButton).toBeVisible({ timeout: UI_SHORT });
     await deleteButton.click();
 
@@ -112,7 +112,7 @@ test.describe.serial("Knowledge Base Delete Modal", () => {
     const kbRow = page.locator("tr").filter({ hasText: kbName });
     await expect(kbRow).toBeVisible({ timeout: UI_MEDIUM });
 
-    const deleteButton = kbRow.locator("button.text-red-600", { hasText: /delete/i });
+    const deleteButton = kbRow.getByRole("button", { name: "Delete" });
     await expect(deleteButton).toBeVisible({ timeout: UI_SHORT });
     await deleteButton.click();
 
@@ -141,7 +141,7 @@ test.describe.serial("Knowledge Base Delete Modal", () => {
     // Find and click Delete
     const kbRow = page.locator("tr").filter({ hasText: kbName });
     await expect(kbRow).toBeVisible({ timeout: UI_MEDIUM });
-    const deleteButton = kbRow.locator("button.text-red-600", { hasText: /delete/i });
+    const deleteButton = kbRow.getByRole("button", { name: "Delete" });
     await expect(deleteButton).toBeVisible({ timeout: UI_SHORT });
     await deleteButton.click();
 
@@ -167,7 +167,7 @@ test.describe.serial("Knowledge Base Delete Modal", () => {
     const kbRow = page.locator("tr").filter({ hasText: kbName });
     await expect(kbRow).toBeVisible({ timeout: UI_MEDIUM });
 
-    const deleteButton = kbRow.locator("button.text-red-600", { hasText: /delete/i });
+    const deleteButton = kbRow.getByRole("button", { name: "Delete" });
     await expect(deleteButton).toBeVisible({ timeout: UI_SHORT });
     await deleteButton.click();
 

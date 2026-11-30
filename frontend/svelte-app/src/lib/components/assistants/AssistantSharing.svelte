@@ -3,6 +3,7 @@
     import { browser } from '$app/environment';
     import { _ } from '$lib/i18n';
     import { getApiUrl } from '$lib/config';
+    import { Alert, Badge, Button, Card, Icon, Spinner } from '$lib/ui';
     
     // ✅ CORRECT: Props using $props()
     let { 
@@ -240,195 +241,111 @@
     }
 </script>
 
-<div class="assistant-sharing-container p-4">
+<div class="flex w-full max-w-3xl flex-col gap-5">
     {#if checkingPermission}
-        <div class="text-center py-4">
-            <span class="loading loading-spinner loading-md"></span>
-            <p class="text-sm text-gray-600 mt-2">{$_('checking_permissions') || 'Checking permissions...'}</p>
-        </div>
+        <p class="flex items-center gap-2 text-sm text-muted" role="status"><Spinner />{$_('checking_permissions') || 'Checking permissions...'}</p>
     {:else if !canShare}
-        <div class="alert alert-warning">
-            <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <span>{$_('sharing_not_enabled') || 'Sharing is not enabled for your organization'}</span>
-        </div>
+        <Alert tone="warn">{$_('sharing_not_enabled') || 'Sharing is not enabled for your organization'}</Alert>
     {:else}
-        <!-- Success/Error Messages -->
         {#if successMessage}
-            <div class="alert alert-success mb-4">
-                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>{successMessage}</span>
-            </div>
+            <Alert tone="success">{successMessage}</Alert>
         {/if}
-        
         {#if errorMessage}
-            <div class="alert alert-error mb-4">
-                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>{errorMessage}</span>
-            </div>
+            <Alert tone="danger">{errorMessage}</Alert>
         {/if}
-        
-        <!-- Current Shares Section -->
-        <div class="mb-6">
-            <h3 class="text-lg font-semibold mb-3">{$_('current_shares') || 'Current Shares'}</h3>
+
+        <Card title={$_('current_shares') || 'Current Shares'} padded={false}>
             {#if loading && sharedUsers.length === 0}
-                <div class="flex justify-center py-4">
-                    <span class="loading loading-spinner loading-md"></span>
-                </div>
+                <p class="flex items-center gap-2 border-t border-line px-5 py-4 text-sm text-muted" role="status"><Spinner />{$_('common.loading', { default: 'Loading...' })}</p>
             {:else if sharedUsers.length === 0}
-                <p class="text-gray-500 text-sm">{$_('no_shares_yet') || 'This assistant is not shared with anyone yet'}</p>
+                <p class="border-t border-line px-5 py-4 text-sm text-muted">{$_('no_shares_yet') || 'This assistant is not shared with anyone yet'}</p>
             {:else}
-                <div class="overflow-x-auto">
-                    <table class="table table-zebra w-full">
-                        <thead>
-                            <tr>
-                                <th>{$_('user_name') || 'Name'}</th>
-                                <th>{$_('email') || 'Email'}</th>
-                                <th>{$_('shared_at') || 'Shared At'}</th>
-                                <th>{$_('actions') || 'Actions'}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {#each sharedUsers as share (share.user_id)}
-                                <tr>
-                                    <td>{share.user_name}</td>
-                                    <td>{share.user_email}</td>
-                                    <td>{new Date(share.shared_at * 1000).toLocaleDateString()}</td>
-                                    <td>
-                                        <button 
-                                            class="btn btn-sm btn-error"
-                                            onclick={() => handleUnshare(share.user_id)}
-                                            disabled={loading}
-                                        >
-                                            {$_('remove') || 'Remove'}
-                                        </button>
-                                    </td>
-                                </tr>
-                            {/each}
-                        </tbody>
-                    </table>
-                </div>
+                <ul class="border-t border-line">
+                    {#each sharedUsers as share (share.user_id)}
+                        <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-3 last:border-b-0">
+                            <div class="min-w-0">
+                                <div class="truncate text-sm font-semibold text-ink">{share.user_name}</div>
+                                <div class="truncate text-sm text-muted">{share.user_email}</div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-3">
+                                <span class="text-xs text-muted tabular-nums" title={$_('shared_at') || 'Shared At'}>{new Date(share.shared_at * 1000).toLocaleDateString()}</span>
+                                <Button size="sm" onclick={() => handleUnshare(share.user_id)} disabled={loading}>{$_('remove') || 'Remove'}</Button>
+                            </div>
+                        </li>
+                    {/each}
+                </ul>
             {/if}
-        </div>
-        
-        <div class="divider"></div>
-        
-        <!-- Share with Organization Users Section -->
-        <div class="mb-6">
-            <h3 class="text-lg font-semibold mb-3">{$_('share_with_users') || 'Share with Organization Users'}</h3>
+        </Card>
+
+        <Card title={$_('share_with_users') || 'Share with Organization Users'} padded={false}>
             {#if loadingUsers}
-                <div class="flex justify-center py-4">
-                    <span class="loading loading-spinner loading-md"></span>
-                </div>
+                <p class="flex items-center gap-2 border-t border-line px-5 py-4 text-sm text-muted" role="status"><Spinner />{$_('common.loading', { default: 'Loading...' })}</p>
             {:else if organizationUsers.length === 0}
-                <p class="text-gray-500 text-sm">{$_('no_users_to_share') || 'No other users in your organization'}</p>
+                <p class="border-t border-line px-5 py-4 text-sm text-muted">{$_('no_users_to_share') || 'No other users in your organization'}</p>
             {:else}
-                <div class="bg-base-200 p-4 rounded-lg max-h-96 overflow-y-auto">
+                <div class="max-h-96 overflow-y-auto border-t border-line">
                     {#each organizationUsers as user (user.id)}
                         {@const isAlreadyShared = sharedUsers.some(s => s.user_id === user.id)}
-                        <div class="form-control">
-                            <label class="label cursor-pointer justify-start gap-3">
-                                <input 
-                                    type="checkbox" 
-                                    class="checkbox checkbox-primary"
-                                    checked={selectedUsers.includes(user.id)}
-                                    disabled={isAlreadyShared || loading}
-                                    onchange={() => toggleUserSelection(user.id)}
-                                />
-                                <div class="flex-1">
-                                    <span class="label-text font-medium">{user.name}</span>
-                                    <span class="label-text text-gray-500 ml-2">({user.email})</span>
-                                    {#if user.user_type === 'end_user'}
-                                        <span class="badge badge-sm badge-secondary ml-2">{$_('end_user') || 'End User'}</span>
-                                    {/if}
-                                    {#if isAlreadyShared}
-                                        <span class="badge badge-sm badge-success ml-2">{$_('already_shared') || 'Already Shared'}</span>
-                                    {/if}
-                                </div>
-                            </label>
-                        </div>
+                        <label class="flex items-center gap-3 border-b border-line px-5 py-2.5 last:border-b-0 {isAlreadyShared ? '' : 'cursor-pointer hover:bg-canvas'}">
+                            <input
+                                type="checkbox"
+                                class="rounded border-line text-accent focus:ring-accent"
+                                checked={selectedUsers.includes(user.id)}
+                                disabled={isAlreadyShared || loading}
+                                onchange={() => toggleUserSelection(user.id)}
+                            />
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-semibold text-ink">{user.name}</span>
+                                <span class="block truncate text-sm text-muted">{user.email}</span>
+                            </span>
+                            {#if user.user_type === 'end_user'}
+                                <Badge>{$_('end_user') || 'End User'}</Badge>
+                            {/if}
+                            {#if isAlreadyShared}
+                                <Badge tone="success">{$_('already_shared') || 'Already Shared'}</Badge>
+                            {/if}
+                        </label>
                     {/each}
                 </div>
-                
                 {#if selectedUsers.length > 0}
-                    <div class="mt-4">
-                        <button 
-                            class="btn btn-primary"
-                            onclick={handleShare}
-                            disabled={loading}
-                        >
-                            {#if loading}
-                                <span class="loading loading-spinner loading-sm"></span>
-                            {/if}
+                    <div class="flex justify-end border-t border-line px-5 py-3">
+                        <Button variant="primary" onclick={handleShare} disabled={loading}>
+                            {#if loading}<Spinner />{/if}
                             {$_('share_with_selected', { values: { count: selectedUsers.length } }) || `Share with ${selectedUsers.length} user(s)`}
-                        </button>
+                        </Button>
                     </div>
                 {/if}
             {/if}
-        </div>
-        
-        <!-- LTI Users Section (Collapsible) -->
+        </Card>
+
         {#if assistant?.published}
-            <div class="divider"></div>
-            
-            <div class="mb-4">
-                <button 
-                    class="btn btn-outline btn-sm"
-                    onclick={toggleLtiUsers}
-                >
-                    {showLtiUsers ? '▼' : '▶'} {$_('lti_users') || 'LTI Users'} ({ltiUsers.length})
-                </button>
-                
+            <div class="flex flex-col gap-3">
+                <Button class="self-start" onclick={toggleLtiUsers} aria-expanded={showLtiUsers}>
+                    <Icon name={showLtiUsers ? 'chevronDown' : 'chevronRight'} size={15} />{$_('lti_users') || 'LTI Users'} <span class="font-medium text-muted tabular-nums">({ltiUsers.length})</span>
+                </Button>
                 {#if showLtiUsers}
-                    <div class="mt-4">
-                        {#if loading && ltiUsers.length === 0}
-                            <div class="flex justify-center py-4">
-                                <span class="loading loading-spinner loading-md"></span>
-                            </div>
-                        {:else if ltiUsers.length === 0}
-                            <p class="text-gray-500 text-sm">{$_('no_lti_users') || 'No LTI users have accessed this assistant yet'}</p>
-                        {:else}
-                            <div class="overflow-x-auto">
-                                <table class="table table-zebra w-full">
-                                    <thead>
-                                        <tr>
-                                            <th>{$_('user_name') || 'Name'}</th>
-                                            <th>{$_('email') || 'Email'}</th>
-                                            <th>{$_('role') || 'Role'}</th>
-                                            <th>{$_('first_access') || 'First Access'}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {#each ltiUsers as ltiUser (ltiUser.user_email)}
-                                            <tr>
-                                                <td>{ltiUser.user_display_name}</td>
-                                                <td>{ltiUser.user_email}</td>
-                                                <td>
-                                                    <span class="badge badge-sm">
-                                                        {ltiUser.user_role || 'student'}
-                                                    </span>
-                                                </td>
-                                                <td>{new Date(ltiUser.created_at * 1000).toLocaleDateString()}</td>
-                                            </tr>
-                                        {/each}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {/if}
-                    </div>
+                    {#if loading && ltiUsers.length === 0}
+                        <p class="flex items-center gap-2 text-sm text-muted" role="status"><Spinner />{$_('common.loading', { default: 'Loading...' })}</p>
+                    {:else if ltiUsers.length === 0}
+                        <p class="text-sm text-muted">{$_('no_lti_users') || 'No LTI users have accessed this assistant yet'}</p>
+                    {:else}
+                        <ul class="rounded-xl border border-line bg-surface">
+                            {#each ltiUsers as ltiUser (ltiUser.user_email)}
+                                <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-3 last:border-b-0">
+                                    <div class="min-w-0">
+                                        <div class="truncate text-sm font-semibold text-ink">{ltiUser.user_display_name}</div>
+                                        <div class="truncate text-sm text-muted">{ltiUser.user_email}</div>
+                                    </div>
+                                    <div class="flex shrink-0 items-center gap-3">
+                                        <Badge>{ltiUser.user_role || 'student'}</Badge>
+                                        <span class="text-xs text-muted tabular-nums" title={$_('first_access') || 'First Access'}>{new Date(ltiUser.created_at * 1000).toLocaleDateString()}</span>
+                                    </div>
+                                </li>
+                            {/each}
+                        </ul>
+                    {/if}
                 {/if}
             </div>
         {/if}
     {/if}
 </div>
-
-<style>
-    .assistant-sharing-container {
-        max-width: 100%;
-    }
-</style>

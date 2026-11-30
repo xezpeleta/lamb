@@ -1,6 +1,8 @@
 <script>
     import { moodleResult } from '$lib/services/moodleService';
     import { locale } from 'svelte-i18n';
+    import { base } from '$app/paths';
+    import { Alert, Card, Icon, PageHeader, Spinner } from '$lib/ui';
     let { resultId } = $props();
     let data = $state(null);
     let error = $state('');
@@ -26,62 +28,67 @@
     }
 </script>
 
-{#if error}<p role="alert">{error}</p>
-{:else if !data}<p role="status">Loading verified Moodle evidence…</p>
+<PageHeader title="Forum activity" crumbs={[{ label: 'Moodle connection', href: `${base}/moodle` }]} />
+{#if error}<Alert tone="danger">{error}</Alert>
+{:else if !data}<p role="status" class="flex items-center justify-center gap-2 py-6 text-sm text-muted"><Spinner />Loading verified Moodle evidence…</p>
 {:else}
-    <section data-aac-resource="moodle-result" data-aac-id={data.result_id} data-aac-tab="view">
-        <h1>Forum activity</h1>
-        <aside class:partial={!data.snapshot.coverage.complete} aria-label="Coverage">
-            <strong>{data.snapshot.coverage.complete ? 'Complete coverage' : 'Partial coverage'}</strong>
-            <p>{data.snapshot.coverage.posts_found} posts found. {data.snapshot.coverage.courses.ok || 0} of {data.snapshot.coverage.requested_courses} requested courses fully checked.</p>
+    <section class="flex flex-col gap-5" data-aac-resource="moodle-result" data-aac-id={data.result_id} data-aac-tab="view">
+        <aside class="flex flex-col gap-1.5 rounded-xl border px-5 py-4 text-sm {data.snapshot.coverage.complete ? 'border-line bg-surface text-ink' : 'border-warn/30 bg-warn-soft text-warn'}" aria-label="Coverage">
+            <strong class="font-bold">{data.snapshot.coverage.complete ? 'Complete coverage' : 'Partial coverage'}</strong>
+            <p class="tabular-nums">{data.snapshot.coverage.posts_found} posts found. {data.snapshot.coverage.courses.ok || 0} of {data.snapshot.coverage.requested_courses} requested courses fully checked.</p>
             <p>New posts from {dateLabel(data.snapshot.window.since)} to {dateLabel(data.snapshot.window.until)} (end excluded). {data.snapshot.window.timezone || 'UTC'}.</p>
             <p>Checked at {dateLabel(data.snapshot.completed_at)}. {data.snapshot.coverage.meaning}.</p>
             {#if data.snapshot.run}
-                <p>{data.snapshot.coverage.discussions_checked || 0} discussions checked across this run.
+                <p class="tabular-nums">{data.snapshot.coverage.discussions_checked || 0} discussions checked across this run.
                     {(data.snapshot.coverage.courses.failed || 0) + (data.snapshot.coverage.courses.partial || 0)} courses failed or partially checked;
                     {data.snapshot.coverage.courses.excluded || 0} excluded;
                     {data.snapshot.coverage.remaining_courses || 0} still to finish.</p>
                 {#if data.snapshot.coverage.forums}
-                    <p>{data.snapshot.coverage.forums.ok || 0} forums fully checked;
+                    <p class="tabular-nums">{data.snapshot.coverage.forums.ok || 0} forums fully checked;
                         {(data.snapshot.coverage.forums.failed || 0) + (data.snapshot.coverage.forums.denied || 0) + (data.snapshot.coverage.forums.unsupported || 0) + (data.snapshot.coverage.forums.partial || 0)} failed, partially checked or unavailable.</p>
                 {/if}
                 {#if data.snapshot.run.can_continue}
-                    <p><strong>Check paused. Progress is saved.</strong> Ask LAMB LEGATUS to continue this check.</p>
+                    <p><strong class="font-semibold">Check paused. Progress is saved.</strong> Ask LAMB LEGATUS to continue this check.</p>
                 {:else if !data.snapshot.coverage.complete}
-                    <p><strong>Check finished with gaps.</strong> Review the course details below. Finishing does not mean every message was checked.</p>
+                    <p><strong class="font-semibold">Check finished with gaps.</strong> Review the course details below. Finishing does not mean every message was checked.</p>
                 {:else}
-                    <p><strong>Check finished.</strong> These totals include all completed steps.</p>
+                    <p><strong class="font-semibold">Check finished.</strong> These totals include all completed steps.</p>
                 {/if}
-                <p>Step {data.snapshot.run.step} of at most {data.snapshot.run.step_limit}.
+                <p class="tabular-nums">Step {data.snapshot.run.step} of at most {data.snapshot.run.step_limit}.
                     {#if data.snapshot.window.observed_before}New posts must be earlier than {dateLabel(data.snapshot.window.observed_before)}.{/if}</p>
             {/if}
         </aside>
-        <ul><li>New posts only; edits to older posts are not included.</li>
+        <ul class="flex list-disc flex-col gap-1 pl-5 text-sm text-muted"><li>New posts only; edits to older posts are not included.</li>
             <li>Messages visible to your instructor account when checked. Moodle may have changed since.</li></ul>
-        <h2>Course coverage</h2>
-        {#each data.snapshot.courses as course}
-            <details><summary>{course.name || course.id}: {course.status}</summary>
-                {#if course.reason}<p>{course.reason}</p>{/if}
-                <ul>{#each course.forums as forum}<li>{forum.name}: {forum.status}. {forum.posts_found} posts. {forum.reason || ''}</li>{/each}</ul>
-            </details>
-        {/each}
-        <h2>Posts</h2>
-        <p>Plain-text display. Open Moodle for original formatting, attachments and the complete thread.</p>
-        {#each data.snapshot.posts as post}
-            <article>
-                <h3>{post.subject_text}</h3>
-                <p>Course {post.course_id} · {dateLabel(post.timecreated * 1000)}</p>
-                <div class="message">{post.message_text}</div>
-                <a href={link(post.discussion_id, post.id)} target="_blank" rel="noopener noreferrer">Open post in Moodle</a>
-            </article>
-        {:else}<p>No matching posts were retained. Check the coverage above before drawing conclusions.</p>{/each}
-        <small>Evidence {data.result_id}. Stored for up to 24 hours; older results may be evicted after 16 results (up to 4 recent runs; the latest recovery handle is retained).</small>
+
+        <Card title="Course coverage" padded={false}>
+            <div class="border-t border-line">
+                {#each data.snapshot.courses as course}
+                    <details class="border-b border-line px-5 py-2.5 text-sm last:border-b-0">
+                        <summary class="cursor-pointer font-medium text-ink">{course.name || course.id}: {course.status}</summary>
+                        {#if course.reason}<p class="mt-2 text-muted">{course.reason}</p>{/if}
+                        <ul class="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted">{#each course.forums as forum}<li>{forum.name}: {forum.status}. {forum.posts_found} posts. {forum.reason || ''}</li>{/each}</ul>
+                    </details>
+                {/each}
+            </div>
+        </Card>
+
+        <div class="flex flex-col gap-3">
+            <div class="px-1">
+                <h2 class="text-sm font-bold text-ink">Posts</h2>
+                <p class="text-sm text-muted">Plain-text display. Open Moodle for original formatting, attachments and the complete thread.</p>
+            </div>
+            {#each data.snapshot.posts as post}
+                <article class="flex flex-col gap-2 rounded-xl border border-line bg-surface px-5 py-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{post.subject_text}</h3>
+                        <p class="text-xs text-muted tabular-nums">Course {post.course_id} · {dateLabel(post.timecreated * 1000)}</p>
+                    </div>
+                    <div class="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{post.message_text}</div>
+                    <a class="inline-flex items-center gap-1 self-start text-sm font-semibold text-accent hover:underline" href={link(post.discussion_id, post.id)} target="_blank" rel="noopener noreferrer">Open post in Moodle<Icon name="external" size={14} /></a>
+                </article>
+            {:else}<p class="text-sm text-muted">No matching posts were retained. Check the coverage above before drawing conclusions.</p>{/each}
+        </div>
+        <small class="text-xs text-muted [overflow-wrap:anywhere]">Evidence <span class="font-mono">{data.result_id}</span>. Stored for up to 24 hours; older results may be evicted after 16 results (up to 4 recent runs; the latest recovery handle is retained).</small>
     </section>
 {/if}
-
-<style>
-    section{color:#1f2937}h1{font-size:1.8rem;font-weight:700}h2{font-size:1.25rem;font-weight:600;margin:1.5rem 0 .5rem}h3{font-weight:600}
-    aside{padding:1rem;background:#ecfdf5;border-left:4px solid #059669;margin:1rem 0}aside.partial{background:#fffbeb;border-color:#d97706}
-    p{margin:.6rem 0}ul{list-style:disc;padding-left:1.5rem}details{padding:.6rem;border-bottom:1px solid #cbd5e1}summary{cursor:pointer}
-    article{border:1px solid #cbd5e1;border-radius:.5rem;padding:1rem;margin:1rem 0}.message{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#1d4ed8;text-decoration:underline}small{overflow-wrap:anywhere}
-</style>

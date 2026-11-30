@@ -5,7 +5,7 @@
     import { base } from '$app/paths';
     import { sidebarOpen, sidebarBusy, showSession } from '$lib/stores/aacStore.svelte';
     import { createSession } from '$lib/services/aacService';
-    import { locale } from '$lib/i18n';
+    import { Spinner } from '$lib/ui';
     onMount(async () => {
         const id = $page.url.searchParams.get('session');
         if ($page.url.searchParams.get('new') === 'true' && !$sidebarBusy) {
@@ -16,4 +16,5 @@
         goto(`${base}/assistants`, { replaceState: true });
     });
 </script>
-<p>Opening AAC alongside your workspace…</p>
+
+<p class="flex items-center justify-center gap-2 py-10 text-sm text-muted" role="status"><Spinner />Opening AAC alongside your workspace…</p>

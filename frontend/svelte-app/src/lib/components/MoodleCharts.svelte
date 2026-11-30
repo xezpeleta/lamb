@@ -8,6 +8,7 @@
     import { workspaceText } from '$lib/utils/moodleChartWorkspaceText';
     import { chartText } from '$lib/utils/aacChartText';
     import AacChart from './aac/AacChart.svelte';
+    import { Alert, Button, Icon, Spinner } from '$lib/ui';
     let { chartId = null } = $props();
     let charts = $state([]), next = $state(null), loading = $state(true), error = $state(''), opening = $state(false);
     const text = $derived(workspaceText($locale));
@@ -45,55 +46,42 @@
     }
 </script>
 
-<div class="workspace" class:has-selection={!!chartId} data-chart-workspace>
-    {#if error}<p class="workspace-error" role="alert">{error}</p>{/if}
-    <aside class="chart-sidebar" aria-label={text.list}>
-        <h2>{text.list}</h2>
-        <button disabled={loading} onclick={() => load()}>{text.reload}</button>
+<div class="grid grid-cols-1 items-start gap-5 md:grid-cols-[16rem_minmax(0,1fr)]" data-chart-workspace>
+    {#if error}<Alert tone="danger" class="md:col-span-2">{error}</Alert>{/if}
+    <aside class="flex min-w-0 flex-col gap-3 md:max-h-[75dvh] md:overflow-y-auto {chartId ? 'max-md:hidden' : ''}" aria-label={text.list}>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-ink">{text.list}</h2>
+            <Button size="sm" variant="ghost" disabled={loading} onclick={() => load()}><Icon name="refresh" size={14} />{text.reload}</Button>
+        </div>
         {#each groups as group}
-            <section><h3>{group.name}</h3><ul>
-                {#each group.items as chart}
-                    <li><a href={`${base}/moodle?tab=charts&chart=${encodeURIComponent(chart.chart_id)}`}
-                        aria-current={chartId === chart.chart_id ? 'page' : undefined} data-saved-chart={chart.chart_id}>
-                        <span>{chart.title}</span><time datetime={chart.as_of}>{date(chart)} · {chart.timezone}</time>
-                    </a></li>
-                {/each}
-            </ul></section>
+            <section class="flex flex-col gap-1">
+                <h3 class="px-2.5 text-xs font-semibold text-muted [overflow-wrap:anywhere]">{group.name}</h3>
+                <ul class="flex flex-col gap-0.5">
+                    {#each group.items as chart}
+                        <li><a href={`${base}/moodle?tab=charts&chart=${encodeURIComponent(chart.chart_id)}`}
+                            aria-current={chartId === chart.chart_id ? 'page' : undefined} data-saved-chart={chart.chart_id}
+                            class="flex flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-accent {chartId === chart.chart_id ? 'bg-accent-soft text-accent' : 'text-ink hover:bg-sunken'}">
+                            <span>{chart.title}</span><time class="text-xs font-normal text-muted" datetime={chart.as_of}>{date(chart)} · {chart.timezone}</time>
+                        </a></li>
+                    {/each}
+                </ul>
+            </section>
         {/each}
-        {#if loading}<p role="status">{chartText($locale).loading}</p>{/if}
-        {#if !loading && !error && !charts.length}<p>{text.empty}</p>{/if}
-        {#if next !== null}<button disabled={loading} onclick={() => load(true)}>{text.more}</button>{/if}
+        {#if loading}<p role="status" class="flex items-center gap-2 px-2.5 text-sm text-muted"><Spinner />{chartText($locale).loading}</p>{/if}
+        {#if !loading && !error && !charts.length}<p class="px-2.5 text-sm text-muted">{text.empty}</p>{/if}
+        {#if next !== null}<div><Button size="sm" disabled={loading} onclick={() => load(true)}>{text.more}</Button></div>{/if}
     </aside>
-    <section class="chart-detail" aria-label={text.charts}>
+    <section class="flex min-w-0 flex-col gap-3 {chartId ? '' : 'max-md:hidden'}" aria-label={text.charts}>
         {#if chartId}
-            <div class="toolbar">
-                <a class="back" href={`${base}/moodle?tab=charts`}>← {text.back}</a>
-                <button data-ask-chart disabled={opening || $sidebarBusy} onclick={ask}>{text.ask}</button>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <a class="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline md:hidden" href={`${base}/moodle?tab=charts`}><Icon name="arrowLeft" size={14} />{text.back}</a>
+                <Button variant="ai" class="ml-auto focus-visible:outline-ai!" data-ask-chart disabled={opening || $sidebarBusy} onclick={ask}><Icon name="spark" size={16} />{text.ask}</Button>
             </div>
-            {#if $sidebarBusy}<p role="status">{text.busy}</p>{/if}
-            <p class="snapshot-notice">{text.snapshot}</p>
-            {#key chartId}<AacChart {chartId} />{/key}
-        {:else}<h2>{text.select}</h2>{/if}
+            {#if $sidebarBusy}<p role="status" class="text-sm text-muted">{text.busy}</p>{/if}
+            <p class="text-sm text-muted">{text.snapshot}</p>
+            <div class="rounded-xl border border-line bg-surface">{#key chartId}<AacChart {chartId} />{/key}</div>
+        {:else}
+            <div class="rounded-xl border border-line bg-surface px-6 py-10 text-center"><h2 class="text-sm font-semibold text-ink">{text.select}</h2></div>
+        {/if}
     </section>
 </div>
-
-<style>
-    .workspace { display:grid; grid-template-columns:260px minmax(0,1fr); gap:20px; align-items:start; }
-    .workspace-error {grid-column:1/-1;color:#991b1b}
-    .chart-sidebar { border-right:1px solid #d6e0ea; padding-right:16px; max-height:75dvh; overflow:auto; }
-    h2 {font-size:1.15rem;font-weight:600;margin-bottom:12px} h3 {font-weight:600;margin:20px 0 8px;overflow-wrap:anywhere}
-    ul {list-style:none;padding:0} li {margin:6px 0}
-    li a {display:block;padding:12px;border:1px solid #d6e0ea;border-radius:6px;overflow-wrap:anywhere}
-    li a[aria-current] {background:#e9f2fb;border-color:#2463a1}
-    time {display:block;font-size:.8rem;color:#53677b;margin-top:6px}
-    .chart-detail {min-width:0} .toolbar {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    button {border:1px solid #2463a1;color:#173f64;border-radius:6px;padding:10px;min-height:44px}
-    button:disabled {opacity:.55} .back {display:none} .snapshot-notice {margin:12px 0;color:#53677b;font-size:.9rem}
-    :focus-visible {outline:3px solid #2463a1;outline-offset:3px}
-    @media(max-width:700px) {
-        .workspace {grid-template-columns:minmax(0,1fr)}
-        .has-selection .chart-sidebar {display:none}
-        .workspace:not(.has-selection) .chart-detail {display:none}
-        .chart-sidebar {border:0;max-height:none;padding:0}.back {display:block}
-    }
-</style>

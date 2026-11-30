@@ -65,7 +65,7 @@
   }
 </script>
 
-<div class="max-w-md mx-auto bg-white shadow-md rounded-lg overflow-hidden">
+<div class="max-w-md mx-auto bg-surface border border-line rounded-xl overflow-hidden">
   <div class="p-6">
     <h1 class="text-2xl font-bold mb-6">{localeLoaded ? $_('auth.signupTitle') : 'Sign Up'}</h1>
     <form onsubmit={submitSignup} class="space-y-4">
@@ -76,7 +76,7 @@
           id="name" 
           bind:value={name} 
           required
-          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3]"
+          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
         />
       </div>
       
@@ -87,7 +87,7 @@
           id="signup-email" 
           bind:value={email} 
           required
-          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3]"
+          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
         />
       </div>
       
@@ -98,7 +98,7 @@
           id="signup-password" 
           bind:value={password} 
           required
-          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3]"
+          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
         />
       </div>
       
@@ -109,13 +109,13 @@
           id="secret" 
           bind:value={secretKey} 
           required
-          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3]"
+          class="w-full px-3 py-2 border border-line rounded-lg focus:outline-none focus:ring-accent focus:border-accent"
         />
-        <p class="text-xs text-gray-500 mt-1">{localeLoaded ? $_('auth.secretKeyHint') : 'You need a secret key to register'}</p>
+        <p class="text-xs text-muted mt-1">{localeLoaded ? $_('auth.secretKeyHint') : 'You need a secret key to register'}</p>
       </div>
       
       {#if message}
-        <div class={`p-3 rounded-md ${success ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+        <div class={`p-3 rounded-md ${success ? 'bg-accent-soft text-accent' : 'bg-danger-soft text-danger'}`}>
           {message}
         </div>
       {/if}
@@ -123,7 +123,7 @@
       <button 
         type="submit" 
         disabled={loading}
-        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#2271b3] hover:bg-[#195a91] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] disabled:opacity-50"
+        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg text-sm font-semibold text-accent-ink bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50"
       >
         {#if loading}
           <span>{localeLoaded ? $_('auth.loading') : 'Loading...'}</span>
@@ -133,12 +133,12 @@
       </button>
       
       <div class="text-center mt-4">
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-muted">
           {localeLoaded ? $_('auth.haveAccount') : 'Already have an account?'}
           <button 
             type="button" 
             onclick={showLogin} 
-            class="text-[#2271b3] hover:text-[#195a91] font-medium"
+            class="text-accent hover:text-accent-hover font-medium"
           >
             {localeLoaded ? $_('auth.loginLink') : 'Log in'}
           </button>

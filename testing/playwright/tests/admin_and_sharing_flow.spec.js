@@ -539,14 +539,14 @@ test.describe.serial("Admin & Assistant Sharing Flow", () => {
     }
 
     // Click View button for the assistant (search by timestamp since backend transforms name)
-    const assistantRow = page.locator(`tr:has-text("${timestamp2}")`);
+    const assistantRow = page.locator(`li:has-text("${timestamp2}")`);
     await expect(assistantRow).toBeVisible({ timeout: 10_000 });
-    await assistantRow.getByRole("button", { name: /view/i }).first().click();
+    await assistantRow.getByRole("link").first().click();
 
     await page.waitForLoadState("networkidle");
 
     // Click Share tab (use exact match to avoid matching "Shared with Me")
-    const shareTab = page.getByRole("button", { name: /^share$/i });
+    const shareTab = page.getByRole("tab", { name: /^share$/i });
     await expect(shareTab).toBeVisible({ timeout: 10_000 });
     await shareTab.click();
     
@@ -651,14 +651,14 @@ test.describe.serial("Admin & Assistant Sharing Flow", () => {
     }
 
     // View the assistant (search by timestamp since backend transforms name)
-    const assistantRow = page.locator(`tr:has-text("${timestamp2}")`);
+    const assistantRow = page.locator(`li:has-text("${timestamp2}")`);
     await expect(assistantRow).toBeVisible({ timeout: 10_000 });
-    await assistantRow.getByRole("button", { name: /view/i }).first().click();
+    await assistantRow.getByRole("link").first().click();
 
     await page.waitForLoadState("networkidle");
 
     // Go to Share tab (use exact match to avoid matching "Shared with Me")
-    const shareTab = page.getByRole("button", { name: /^share$/i });
+    const shareTab = page.getByRole("tab", { name: /^share$/i });
     await expect(shareTab).toBeVisible({ timeout: 10_000 });
     await shareTab.click();
 
@@ -712,10 +712,11 @@ test.describe.serial("Admin & Assistant Sharing Flow", () => {
     }
 
     // Find and delete the assistant (search by timestamp since backend transforms name)
-    const assistantRow = page.locator(`tr:has-text("${timestamp2}")`);
+    const assistantRow = page.locator(`li:has-text("${timestamp2}")`);
     await expect(assistantRow).toBeVisible({ timeout: 10_000 });
 
-    const deleteButton = assistantRow.getByRole("button", { name: /delete/i }).first();
+    await assistantRow.getByRole("button", { name: /actions/i }).first().click();
+    const deleteButton = page.getByRole("menuitem", { name: /delete/i }).first();
     await expect(deleteButton).toBeVisible({ timeout: 5_000 });
     await deleteButton.click();
 

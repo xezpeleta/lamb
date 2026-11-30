@@ -1,6 +1,7 @@
 <!-- src/lib/components/assistants/AssistantPromptFields.svelte -->
 <script>
 	import { _ } from '$lib/i18n';
+	import { Button, Icon, inputClass } from '$lib/ui';
 	import { tick } from 'svelte';
 	import { openTemplateSelectModal } from '$lib/stores/templateStore';
 	import TemplateSelectModal from '$lib/components/modals/TemplateSelectModal.svelte';
@@ -15,7 +16,9 @@
 		formState,
 		/** @type {(event: Event) => void} */
 		oninput,
-		onTemplateApplied
+		onTemplateApplied,
+		/** Which field to render: the form shows the system prompt in its first card and the template under Advanced. @type {'both' | 'system' | 'template'} */
+		part = 'both'
 	} = $props();
 
 	/** @type {HTMLTextAreaElement | null} */
@@ -47,96 +50,92 @@
 	}
 </script>
 
-<div>
-	<div class="flex items-center justify-between mb-2">
-		<label for="system-prompt" class="block text-sm font-medium text-gray-700">
-			{$_('assistants.form.systemPrompt.label', { default: 'System Prompt' })}
+{#if part !== 'template'}
+	<div class="flex flex-col gap-1.5">
+		<div class="flex items-end justify-between gap-3">
+			<label for="system-prompt" class="text-sm font-semibold text-ink">
+				{$_('assistants.form.systemPrompt.label', { default: 'System Prompt' })}
+			</label>
+			{#if formState === 'create'}
+				<Button size="sm" onclick={handleLoadTemplate}>
+					<Icon name="file" size={14} />{$_('promptTemplates.loadTemplate', { default: 'Load Template' })}
+				</Button>
+			{/if}
+		</div>
+		<textarea
+			id="system-prompt"
+			name="system_prompt"
+			bind:value={systemPrompt}
+			oninput={oninput}
+			rows="10"
+			class={inputClass}
+			placeholder={$_('assistants.form.systemPrompt.placeholder', { default: "Define the assistant's role and personality..." })}
+		></textarea>
+	</div>
+{/if}
+
+{#if part !== 'system'}
+	<div class="flex flex-col gap-1.5">
+		<label for="prompt_template" class="text-sm font-semibold text-ink">
+			{$_('assistants.form.promptTemplate.label', { default: 'Prompt Template' })}
 		</label>
-		{#if formState === 'create'}
-			<button
-				type="button"
-				onclick={handleLoadTemplate}
-				class="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-			>
-				<svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						stroke-width="2"
-						d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-					></path>
-				</svg>
-				{$_('promptTemplates.loadTemplate', { default: 'Load Template' })}
-			</button>
+		{#if templateFixed}
+			<p class="text-xs text-muted" data-testid="rubric-template-fixed">
+				{$_('assistants.form.promptTemplate.rubricFixed', {
+					default:
+						'Fixed for a rubric assistant: LAMB adds the rubric at the end of the system prompt. Write the assignment and every other instruction in the system prompt.'
+				})}
+			</p>
+		{/if}
+		<div class="flex flex-wrap items-center gap-1.5" class:hidden={templateFixed}>
+			<span class="text-xs text-muted">{$_('insert_placeholder') || 'Insert placeholder:'}:</span>
+			{#each ragPlaceholders as placeholder (placeholder)}
+				<button
+					type="button"
+					class="cursor-pointer rounded-md bg-sunken px-2 py-0.5 font-mono text-xs text-ink hover:bg-line focus-visible:outline-2 focus-visible:outline-accent"
+					onclick={() => insertPlaceholder(placeholder)}
+				>
+					{placeholder}
+				</button>
+			{/each}
+		</div>
+		<textarea
+			bind:this={textareaRef}
+			bind:value={promptTemplate}
+			oninput={oninput}
+			id="prompt_template"
+			rows={templateFixed ? 1 : 6}
+			readonly={templateFixed}
+			class="{inputClass} font-mono {templateFixed ? 'bg-sunken text-muted' : ''}"
+			placeholder={$_('assistants.form.promptTemplate.placeholder', { default: 'e.g. Use the {context} to answer the question: {user_input}' })}
+		></textarea>
+		{#if promptTemplate}
+			<div class="rounded-lg bg-canvas px-3 py-2">
+				<div class="mb-1 text-xs text-muted">{$_('preview') || 'Preview with highlighted placeholders:'}</div>
+				<div class="prompt-preview font-mono text-xs whitespace-pre-wrap text-ink" data-testid="prompt-preview">
+					{@html highlightPlaceholders(promptTemplate, ragPlaceholders)}
+				</div>
+			</div>
+		{/if}
+		{#if selectedPromptProcessor === 'template_validator_processor'}
+			<p class="text-xs text-muted">
+				{$_('assistants.form.promptTemplate.help', { default: 'This processor requires a valid prompt template.' })}
+			</p>
 		{/if}
 	</div>
-	<textarea
-		id="system-prompt"
-		name="system_prompt"
-		bind:value={systemPrompt}
-		oninput={oninput}
-		rows="4"
-		disabled={false}
-		class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-brand focus:border-brand sm:text-sm bg-white text-gray-900"
-		placeholder={$_('assistants.form.systemPrompt.placeholder', {
-			default: "Define the assistant's role and personality..."
-		})}
-	></textarea>
-</div>
+{/if}
 
-<div>
-	<label for="prompt-template" class="block text-sm font-medium text-gray-700">
-		{$_('assistants.form.promptTemplate.label', { default: 'Prompt Template' })}
-	</label>
-	{#if templateFixed}
-		<p class="mt-1 mb-2 text-xs text-gray-600" data-testid="rubric-template-fixed">
-			{$_('assistants.form.promptTemplate.rubricFixed', {
-				default:
-					'Fixed for a rubric assistant: LAMB adds the rubric at the end of the system prompt. Write the assignment and every other instruction in the system prompt.'
-			})}
-		</p>
-	{/if}
-	<div class="mt-1 mb-2" class:hidden={templateFixed}>
-		<span class="text-xs text-gray-600 dark:text-gray-400"
-			>{$_('insert_placeholder') || 'Insert placeholder:'}:</span
-		>
-		{#each ragPlaceholders as placeholder (placeholder)}
-			<button
-				type="button"
-				class="ml-1 px-2 py-0.5 text-xs bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded focus:outline-none focus:ring-2 focus:ring-brand"
-				onclick={() => insertPlaceholder(placeholder)}
-			>
-				{placeholder}
-			</button>
-		{/each}
-	</div>
-	<textarea
-		bind:this={textareaRef}
-		bind:value={promptTemplate}
-		oninput={oninput}
-		id="prompt_template"
-		rows={templateFixed ? 1 : 6}
-		readonly={templateFixed}
-		class="mt-1 block w-full shadow-sm sm:text-sm border border-gray-300 rounded-md text-gray-900 {templateFixed ? 'bg-gray-100' : 'bg-white'}"
-		placeholder={$_('assistants.form.promptTemplate.placeholder', { default: 'e.g. Use the {context} to answer the question: {user_input}' })}
-	></textarea>
-	{#if promptTemplate}
-		<div class="mt-2 p-3 bg-gray-50 border border-gray-200 rounded text-sm">
-			<div class="text-xs text-gray-500 mb-1">
-				{$_('preview') || 'Preview with highlighted placeholders:'}
-			</div>
-			<div class="whitespace-pre-wrap" data-testid="prompt-preview">
-				{@html highlightPlaceholders(promptTemplate, ragPlaceholders)}
-			</div>
-		</div>
-	{/if}
-	{#if selectedPromptProcessor === 'template_validator_processor'}
-		<p class="mt-1 text-xs text-gray-500">
-			{$_('assistants.form.promptTemplate.help', {
-				default: 'This processor requires a valid prompt template.'
-			})}
-		</p>
-	{/if}
-</div>
+{#if part !== 'template'}
+	<TemplateSelectModal />
+{/if}
 
-<TemplateSelectModal />
+<style>
+	/* highlightPlaceholders() marks placeholders with a span: paint it with the tokens. */
+	.prompt-preview :global(span) {
+		background: var(--color-accent-soft);
+		color: var(--color-accent);
+		border-radius: 0.25rem;
+		padding: 0 0.25rem;
+		font-weight: 600;
+	}
+</style>

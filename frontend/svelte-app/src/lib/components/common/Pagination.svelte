@@ -1,4 +1,5 @@
 <script>
+  import { Icon } from '$lib/ui';
   import { createEventDispatcher } from 'svelte';
   import { _, locale } from '$lib/i18n';
 
@@ -111,106 +112,58 @@
 </script>
 
 {#if totalPages > 0}
-  <div class="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-white border-t border-gray-200">
-    <!-- Items per page selector -->
-    <div class="flex items-center gap-2">
-      <label for="items-per-page" class="text-sm text-gray-700 whitespace-nowrap">
-        {$locale ? $_('pagination.itemsPerPage', { default: 'Items per page:' }) : 'Items per page:'}
-      </label>
-      <select
-        id="items-per-page"
-        value={itemsPerPage}
-        onchange={handleItemsPerPageChange}
-        class="rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand text-sm py-1 pr-6 pl-2"
-      >
-        {#each itemsPerPageOptions as option}
-          <option value={option}>{option}</option>
-        {/each}
-      </select>
-    </div>
-    
-    <!-- Page navigation -->
-    <div class="flex items-center gap-2">
-      <!-- First page -->
-      <button
-        type="button"
-        onclick={handleFirstPage}
-        disabled={currentPage === 1}
-        class="px-2 py-1 text-sm rounded-md bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-        aria-label={$locale ? $_('pagination.firstPage', { default: 'First page' }) : 'First page'}
-      >
-        «
-      </button>
-      
-      <!-- Previous page -->
-      <button
-        type="button"
-        onclick={handlePreviousPage}
-        disabled={currentPage === 1}
-        class="px-3 py-1 text-sm rounded-md bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-        aria-label={$locale ? $_('pagination.previousPage', { default: 'Previous page' }) : 'Previous page'}
-      >
-        {$locale ? $_('pagination.previous', { default: 'Previous' }) : 'Previous'}
-      </button>
-      
-      <!-- Page numbers -->
-      <div class="hidden sm:flex items-center gap-1">
-        {#each visiblePages as page}
-          {#if page === '...'}
-            <span class="px-2 py-1 text-sm text-gray-500">...</span>
-          {:else}
-            <button
-              type="button"
-              onclick={() => handlePageChange(page)}
-              class="{page === currentPage 
-                ? 'bg-brand text-white hover:bg-brand-hover' 
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'} 
-                px-3 py-1 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand min-w-[2.5rem]"
-              aria-label={$locale ? $_('pagination.pageN', { default: 'Page {page}', values: { page } }) : `Page ${page}`}
-              aria-current={page === currentPage ? 'page' : undefined}
-            >
-              {page}
-            </button>
-          {/if}
-        {/each}
-      </div>
-      
-      <!-- Mobile: Current page indicator -->
-      <div class="sm:hidden px-3 py-1 text-sm text-gray-700">
-        {currentPage} / {totalPages}
-      </div>
-      
-      <!-- Next page -->
-      <button
-        type="button"
-        onclick={handleNextPage}
-        disabled={currentPage === totalPages}
-        class="px-3 py-1 text-sm rounded-md bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-        aria-label={$locale ? $_('pagination.nextPage', { default: 'Next page' }) : 'Next page'}
-      >
-        {$locale ? $_('pagination.next', { default: 'Next' }) : 'Next'}
-      </button>
-      
-      <!-- Last page -->
-      <button
-        type="button"
-        onclick={handleLastPage}
-        disabled={currentPage === totalPages}
-        class="px-2 py-1 text-sm rounded-md bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-        aria-label={$locale ? $_('pagination.lastPage', { default: 'Last page' }) : 'Last page'}
-      >
-        »
-      </button>
-    </div>
-    
-    <!-- Results info -->
-    <div class="text-sm text-gray-700 whitespace-nowrap">
+  <!-- Count on the left, page size and pager on the right. No surface of its own. -->
+  <div class="flex flex-col items-center justify-between gap-3 text-sm text-muted sm:flex-row">
+    <div class="whitespace-nowrap tabular-nums">
       {#if totalItems > 0}
         {$locale ? $_('pagination.showing', { default: 'Showing {first} to {last} of {total} results', values: { first: startItem, last: endItem, total: totalItems } }) : `Showing ${startItem} to ${endItem} of ${totalItems}`}
       {:else}
         {$locale ? $_('pagination.noResults', { default: 'No results' }) : 'No results'}
       {/if}
     </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+      <div class="flex items-center gap-2">
+        <label for="items-per-page" class="whitespace-nowrap">
+          {$locale ? $_('pagination.itemsPerPage', { default: 'Items per page:' }) : 'Items per page:'}
+        </label>
+        <select id="items-per-page" value={itemsPerPage} onchange={handleItemsPerPageChange} class="h-8 rounded-lg border-line bg-surface py-0 pr-7 pl-2 text-sm text-ink focus:border-accent focus:ring-accent">
+          {#each itemsPerPageOptions as option}
+            <option value={option}>{option}</option>
+          {/each}
+        </select>
+      </div>
+
+      <div class="flex items-center gap-0.5">
+        <button type="button" onclick={handleFirstPage} disabled={currentPage === 1} class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 text-muted hover:bg-sunken hover:text-ink" aria-label={$locale ? $_('pagination.firstPage', { default: 'First page' }) : 'First page'}>«</button>
+        <button type="button" onclick={handlePreviousPage} disabled={currentPage === 1} class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 text-muted hover:bg-sunken hover:text-ink" aria-label={$locale ? $_('pagination.previousPage', { default: 'Previous page' }) : 'Previous page'}>
+          <Icon name="chevronLeft" size={16} /><span class="sr-only">{$locale ? $_('pagination.previous', { default: 'Previous' }) : 'Previous'}</span>
+        </button>
+
+        <div class="hidden items-center gap-0.5 sm:flex">
+          {#each visiblePages as page}
+            {#if page === '...'}
+              <span class="px-1">…</span>
+            {:else}
+              <button
+                type="button"
+                onclick={() => handlePageChange(page)}
+                class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 tabular-nums {page === currentPage ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-sunken hover:text-ink'}"
+                aria-label={$locale ? $_('pagination.pageN', { default: 'Page {page}', values: { page } }) : `Page ${page}`}
+                aria-current={page === currentPage ? 'page' : undefined}
+              >
+                {page}
+              </button>
+            {/if}
+          {/each}
+        </div>
+        <div class="px-2 tabular-nums sm:hidden">{currentPage} / {totalPages}</div>
+
+        <button type="button" onclick={handleNextPage} disabled={currentPage === totalPages} class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 text-muted hover:bg-sunken hover:text-ink" aria-label={$locale ? $_('pagination.nextPage', { default: 'Next page' }) : 'Next page'}>
+          <Icon name="chevronRight" size={16} /><span class="sr-only">{$locale ? $_('pagination.next', { default: 'Next' }) : 'Next'}</span>
+        </button>
+        <button type="button" onclick={handleLastPage} disabled={currentPage === totalPages} class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 text-muted hover:bg-sunken hover:text-ink" aria-label={$locale ? $_('pagination.lastPage', { default: 'Last page' }) : 'Last page'}>»</button>
+      </div>
+    </div>
   </div>
 {/if}
-

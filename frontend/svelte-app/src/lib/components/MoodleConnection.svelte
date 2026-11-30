@@ -5,6 +5,7 @@
     import { clearWorkspaceDirty } from '$lib/services/frontendManage';
     import { qrCommandText } from '$lib/utils/moodleQrCommandText';
     import { moodleConnectionText, courseGroups } from '$lib/utils/moodleConnectionText';
+    import { Alert, Badge, Button, Field, Icon, Spinner, inputClass } from '$lib/ui';
     let status = $state(null);
     let summary = $state(null);
     let summaryLoading = $state(false);
@@ -102,39 +103,50 @@
         finally { busy = false; }
     }
 </script>
-<div class="connection-page">
-    <h1>{text.title}</h1>
-    {#if status}<p class="muted intro">{status.connected ? text.connectedIntro : text.disconnectedIntro}</p>{/if}
-    {#if error}<p role="alert" class="error">{error}</p>{/if}
-    {#if notice}<p role="status" class="notice">{notice}</p>{/if}
+<div class="flex flex-col gap-5">
+    {#if status}<p class="text-sm text-muted">{status.connected ? text.connectedIntro : text.disconnectedIntro}</p>{/if}
+    {#if error}<Alert tone="danger" class="[overflow-wrap:anywhere]">{error}</Alert>{/if}
+    {#if notice}<Alert tone="success">{notice}</Alert>{/if}
     {#if status}
         {#if status.connection}
-            <section class="connection-card" aria-label={text.title}>
-                <span class:inactive={!status.connected} class="connection-status"><span aria-hidden="true">●</span> {status.connected ? text.connected : text.inactive}</span>
-                <h2 class="site">{siteLabel(connection.base_url)}</h2>
-                <p class="muted">{release ? `Moodle ${release}` : text.versionUnknown}</p>
-                <p class="account">{status.connected ? text.account : text.storedAccount} <strong>{connection.username}</strong>.</p>
-                {#if !status.connected}<p class="muted">{text.inactiveHelp}</p>{/if}
-                <button type="button" class="secondary disconnect" disabled={busy} onclick={disconnect}>{text.disconnect}</button>
+            <section class="rounded-xl border border-line bg-surface flex flex-col items-start gap-3 px-5 py-4" aria-label={text.title}>
+                {#if status.connected}<Badge tone="success" dot>{text.connected}</Badge>{:else}<Badge tone="warn" dot>{text.inactive}</Badge>{/if}
+                <div class="min-w-0">
+                    <h2 class="text-lg font-bold text-ink [overflow-wrap:anywhere]">{siteLabel(connection.base_url)}</h2>
+                    <p class="text-sm text-muted">{release ? `Moodle ${release}` : text.versionUnknown}</p>
+                </div>
+                <p class="text-sm text-ink">{status.connected ? text.account : text.storedAccount} <strong class="font-semibold">{connection.username}</strong>.</p>
+                {#if !status.connected}<p class="text-sm text-muted">{text.inactiveHelp}</p>{/if}
+                <Button disabled={busy} onclick={disconnect}>{text.disconnect}</Button>
             </section>
             {#if status.connected}
-                <section class="courses" aria-labelledby="moodle-course-heading">
-                    <div class="course-heading"><h2 id="moodle-course-heading">{text.courses}</h2>{#if summary}<span class="muted">{text.courseCount(summary.courses.length)}</span>{/if}</div>
-                    {#if summaryLoading}<p role="status" class="muted">{text.loadingCourses}</p>{/if}
-                    {#if summaryError}<div class="summary-error"><p role="alert">{text.coursesError}</p><button type="button" class="secondary" onclick={loadSummary}>{text.retry}</button></div>{/if}
+                <section class="flex flex-col gap-3" aria-labelledby="moodle-course-heading">
+                    <div class="flex flex-wrap items-baseline justify-between gap-3 px-1">
+                        <h2 id="moodle-course-heading" class="text-sm font-bold text-ink">{text.courses}</h2>
+                        {#if summary}<span class="text-xs text-muted tabular-nums">{text.courseCount(summary.courses.length)}</span>{/if}
+                    </div>
+                    {#if summaryLoading}<p role="status" class="flex items-center gap-2 text-sm text-muted"><Spinner />{text.loadingCourses}</p>{/if}
+                    {#if summaryError}
+                        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn">
+                            <p role="alert">{text.coursesError}</p>
+                            <Button size="sm" onclick={loadSummary}>{text.retry}</Button>
+                        </div>
+                    {/if}
                     {#if summary}
-                        {#if summary.courses.length === 0}<p class="muted">{text.noCourses}</p>
+                        {#if summary.courses.length === 0}<p class="text-sm text-muted">{text.noCourses}</p>
                         {:else}
-                            <div class="course-groups">
+                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 {#each ['teacher', 'student', ...(groups.other.length ? ['other'] : [])] as role}
-                                    <section class="course-group" class:other={role === 'other'} aria-label={text[role]}>
-                                        <h3>{text[role]} <span class="muted count">{text.courseCount(groups[role].length)}</span></h3>
-                                        <ul>
+                                    <section class="rounded-xl border border-line bg-surface min-w-0 [overflow-wrap:anywhere] {role === 'other' ? 'md:col-span-2' : ''}" aria-label={text[role]}>
+                                        <h3 class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-3 text-sm font-bold text-ink">{text[role]} <span class="text-xs font-normal text-muted tabular-nums">{text.courseCount(groups[role].length)}</span></h3>
+                                        <ul class="border-t border-line">
                                             {#each groups[role] as course (course.id)}
-                                                <li>{course.fullname}<span class="course-detail muted">{course.shortname}</span>
-                                                    {#if role === 'other'}<span class="course-detail muted">{course.my_roles_status !== 'available' ? text.unknownRole : course.my_roles?.length ? course.my_roles.map(r => r.name || r.shortname).join(', ') : text.noRole}</span>{/if}
+                                                <li class="flex flex-col border-b border-line px-5 py-2.5 text-sm last:border-b-0">
+                                                    <span class="font-medium text-ink">{course.fullname}</span>
+                                                    <span class="text-xs text-muted">{course.shortname}</span>
+                                                    {#if role === 'other'}<span class="text-xs text-muted">{course.my_roles_status !== 'available' ? text.unknownRole : course.my_roles?.length ? course.my_roles.map(r => r.name || r.shortname).join(', ') : text.noRole}</span>{/if}
                                                 </li>
-                                            {:else}<li class="muted">{role === 'teacher' ? text.noTeacher : text.noStudent}</li>{/each}
+                                            {:else}<li class="px-5 py-3 text-sm text-muted">{role === 'teacher' ? text.noTeacher : text.noStudent}</li>{/each}
                                         </ul>
                                     </section>
                                 {/each}
@@ -144,70 +156,61 @@
                 </section>
             {/if}
         {:else if status.settings.enabled}
-            <section class="connection-card" aria-label={text.connect}>
-                <h2>{text.connectTo} {siteLabel(status.settings.base_url)}</h2>
-                <p class="muted">{text.qrIntro}</p>
-                <ol>{#each text.steps as step}<li>{step}</li>{/each}</ol>
-                <form data-aac-edit-form onsubmit={e => {
+            <section class="rounded-xl border border-line bg-surface flex max-w-3xl flex-col gap-5 px-5 py-4" aria-label={text.connect}>
+                <div class="flex flex-col gap-2">
+                    <h2 class="text-sm font-bold text-ink [overflow-wrap:anywhere]">{text.connectTo} {siteLabel(status.settings.base_url)}</h2>
+                    <p class="text-sm text-muted">{text.qrIntro}</p>
+                    <ol class="flex list-decimal flex-col gap-1 pl-5 text-sm text-ink">{#each text.steps as step}<li>{step}</li>{/each}</ol>
+                </div>
+                <form class="flex flex-col gap-4" data-aac-edit-form onsubmit={e => {
                     e.preventDefault();
                     if (!qrImage) return;
                     if (qrImage.size > 5 * 1024 * 1024) { error = text.imageTooLarge; return; }
                     prepare(e.currentTarget);
                 }}>
-                    <div class="upload">
-                        <label>{text.qrLabel}<input bind:this={qrInput} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
-                            onchange={e => { qrImage = e.currentTarget.files?.[0] || null; localCommand = ''; commandNotice = ''; error = ''; }} /></label>
-                        <p class="muted formats">{text.formats}</p>
-                    </div>
-                    <label>{qrText.platform}<select bind:value={platform} disabled={busy} onchange={() => {localCommand = ''; commandNotice = '';}}><option value="macos">macOS</option><option value="windows">Windows (PowerShell)</option><option value="linux">Linux</option></select></label>
-                    <button disabled={busy || !qrImage}>{busy ? qrText.preparing : qrText.prepare}</button>
+                    <Field id="moodle-qr-image" label={text.qrLabel} help={text.formats}>
+                        <input id="moodle-qr-image" bind:this={qrInput} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
+                            class="block w-full max-w-full rounded-lg border border-dashed border-line bg-canvas p-3 text-sm text-ink file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-line file:bg-surface file:px-2.5 file:py-1 file:text-sm file:font-semibold file:text-ink disabled:opacity-50"
+                            onchange={e => { qrImage = e.currentTarget.files?.[0] || null; localCommand = ''; commandNotice = ''; error = ''; }} />
+                    </Field>
+                    <Field id="moodle-platform" label={qrText.platform} class="max-w-xs">
+                        <select id="moodle-platform" class={inputClass} bind:value={platform} disabled={busy} onchange={() => {localCommand = ''; commandNotice = '';}}><option value="macos">macOS</option><option value="windows">Windows (PowerShell)</option><option value="linux">Linux</option></select>
+                    </Field>
+                    <div><Button type="submit" disabled={busy || !qrImage}>{busy ? qrText.preparing : qrText.prepare}</Button></div>
                 </form>
                 {#if localCommand}
-                    <section class="local-command" aria-label={qrText.run}>
-                        <h3>{qrText.run}</h3>
-                        <p>{qrText.help}</p>
-                        <p class="muted">{platform === 'windows' ? qrText.windowsHelp : platform === 'linux' ? qrText.linuxHelp : qrText.macHelp}</p>
-                        <label>{qrText.command}<textarea readonly value={localCommand} rows="7" spellcheck="false"></textarea></label>
-                        <button type="button" onclick={copyCommand}>{qrText.copy}</button>
-                        {#if commandNotice}<p role="status">{commandNotice}</p>{/if}
-                        <p class="muted">{qrText.private}</p>
+                    <section class="flex flex-col gap-2 border-t border-line pt-5 [overflow-wrap:anywhere]" aria-label={qrText.run}>
+                        <h3 class="text-sm font-bold text-ink">{qrText.run}</h3>
+                        <p class="text-sm text-ink">{qrText.help}</p>
+                        <p class="text-sm text-muted">{platform === 'windows' ? qrText.windowsHelp : platform === 'linux' ? qrText.linuxHelp : qrText.macHelp}</p>
+                        <Field id="moodle-local-command" label={qrText.command}>
+                            <textarea id="moodle-local-command" class="{inputClass} resize-y font-mono text-xs" readonly value={localCommand} rows="7" spellcheck="false"></textarea>
+                        </Field>
+                        <div><Button onclick={copyCommand}><Icon name="copy" size={16} />{qrText.copy}</Button></div>
+                        {#if commandNotice}<p role="status" class="text-sm text-muted">{commandNotice}</p>{/if}
+                        <p class="text-xs text-muted">{qrText.private}</p>
                     </section>
                 {/if}
-                <form data-aac-edit-form onsubmit={e => { e.preventDefault(); connect(() => connectMoodle({token: credential.trim()}), e.currentTarget); }}>
-                    <h3 class="token-heading">{qrText.paste}</h3>
-                    <p class="muted">{qrText.tokenHelp}</p>
-                    <label>{text.token}<input type="password" autocomplete="off" spellcheck="false" bind:value={credential} required disabled={busy} /></label>
-                    <button disabled={busy || !credential.trim()}>{busy ? text.connecting : text.connect}</button>
+                <form class="flex flex-col gap-3 border-t border-line pt-5" data-aac-edit-form onsubmit={e => { e.preventDefault(); connect(() => connectMoodle({token: credential.trim()}), e.currentTarget); }}>
+                    <h3 class="text-sm font-bold text-ink">{qrText.paste}</h3>
+                    <Field id="moodle-token" label={text.token} help={qrText.tokenHelp}>
+                        <input id="moodle-token" class={inputClass} type="password" autocomplete="off" spellcheck="false" bind:value={credential} required disabled={busy} />
+                    </Field>
+                    <div><Button variant="primary" type="submit" disabled={busy || !credential.trim()}>{busy ? text.connecting : text.connect}</Button></div>
                 </form>
             </section>
-        {:else}<p class="disabled-connector">{text.disabled}</p>{/if}
-        <section class="preferences" aria-label={text.advanced}>
-            <label class="toggle"><input type="checkbox" checked={status.approval_preferences?.advanced_mode === true} disabled={savingPreferences}
-                onchange={saveAdvanced} aria-labelledby="moodle-advanced-label" aria-describedby="moodle-advanced-help" /><span><strong id="moodle-advanced-label">{text.advanced}</strong><span class="muted help" id="moodle-advanced-help">{text.advancedHelp}</span></span></label>
-            {#if preferenceNotice}<p role="status" class="notice">{preferenceNotice}</p>{/if}
-            {#if preferenceError}<p role="alert" class="error">{preferenceError}</p>{/if}
+        {:else}<Alert>{text.disabled}</Alert>{/if}
+        <section class="flex flex-col gap-2 border-t border-line pt-5" aria-label={text.advanced}>
+            <label class="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" class="mt-0.5 rounded border-line text-accent focus:ring-accent" checked={status.approval_preferences?.advanced_mode === true} disabled={savingPreferences}
+                    onchange={saveAdvanced} aria-labelledby="moodle-advanced-label" aria-describedby="moodle-advanced-help" />
+                <span class="flex min-w-0 flex-col gap-0.5">
+                    <strong id="moodle-advanced-label" class="text-sm font-semibold text-ink">{text.advanced}</strong>
+                    <span class="max-w-prose text-xs text-muted" id="moodle-advanced-help">{text.advancedHelp}</span>
+                </span>
+            </label>
+            {#if preferenceNotice}<p role="status" class="text-sm text-accent">{preferenceNotice}</p>{/if}
+            {#if preferenceError}<p role="alert" class="text-sm text-danger">{preferenceError}</p>{/if}
         </section>
-    {:else if !error}<p role="status">{text.loading}</p>{/if}
+    {:else if !error}<p role="status" class="flex items-center justify-center gap-2 py-6 text-sm text-muted"><Spinner />{text.loading}</p>{/if}
 </div>
-<style>
-    .connection-page {color:#1f2937}
-    h1 {font-size:1.8rem;font-weight:700;margin:0 0 .5rem} h2 {font-size:1.25rem;font-weight:600} h3 {font-size:1rem;font-weight:600}
-    p {margin:.5rem 0}.muted {color:#58697d}.intro {margin-bottom:1.5rem}
-    .connection-card {background:white;border:1px solid #dce3ec;border-radius:10px;padding:24px;margin:24px 0}
-    .connection-status {display:inline-flex;gap:7px;align-items:center;padding:4px 10px;border-radius:20px;color:#176544;background:#edf8f1;font-size:.85rem;font-weight:600;margin-bottom:16px}
-    .connection-status.inactive {color:#765414;background:#fff4da}.connection-status span {font-size:.65rem}
-    h2.site {font-size:1.45rem;overflow-wrap:anywhere}.account {margin-top:12px}.disconnect {margin-top:18px}
-    .course-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-    .course-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.course-group {border:1px solid #dce3ec;border-radius:9px;background:white;padding:18px;overflow-wrap:anywhere}.course-group.other {grid-column:1/-1}
-    .course-group h3 {display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px}.count {font-size:.85rem;font-weight:400}
-    ul {list-style:none;padding:0;margin:0}ul li+li {border-top:1px solid #dce3ec;margin-top:12px;padding-top:12px}.course-detail {display:block;font-size:.8rem;margin-top:3px}
-    ol {list-style:decimal;padding-left:22px;margin:18px 0}ol li+li {margin-top:8px}
-    button {background:#245fc4;color:white;border:1px solid #245fc4;border-radius:7px;padding:9px 15px;min-height:44px;margin-top:14px;font-weight:500}
-    button.secondary {background:white;color:#1f2937;border-color:#cbd5e1}button:hover {filter:brightness(.96)}button:disabled {opacity:.55;cursor:default}
-    .upload {border:1px dashed #cbd5e1;border-radius:8px;padding:20px;background:#f6f8fb;margin-top:20px}.formats {font-size:.85rem}
-    label {display:flex;flex-direction:column;gap:.5rem;font-weight:500;margin:1rem 0}input:not([type=checkbox]),select {border:1px solid #94a3b8;border-radius:6px;padding:.6rem;width:100%;background:white;min-width:0;font-size:1rem}input[type=file] {padding:0;border:0;background:transparent;max-width:100%}
-    .local-command,.token-heading {margin-top:24px}.local-command textarea {width:100%;font:12px monospace;padding:12px;border:1px solid #94a3b8;border-radius:6px;resize:vertical}.local-command {overflow-wrap:anywhere}
-    .preferences {border-top:1px solid #dce3ec;padding-top:22px;margin-top:32px}.toggle {flex-direction:row;align-items:flex-start;gap:12px;cursor:pointer;margin:0}.toggle input {width:18px;height:18px;flex:none;margin-top:3px;accent-color:#245fc4}.help {display:block;font-size:.85rem;font-weight:400;margin-top:4px}
-    .error {color:#991b1b;background:#fee2e2;padding:12px;border-radius:6px;overflow-wrap:anywhere}.notice {color:#176544;font-size:.9rem}.summary-error {padding:12px;background:#fff4da;border-radius:6px}.disabled-connector {padding:20px 0}
-    @media(max-width:600px){.course-groups {grid-template-columns:1fr}.connection-card {padding:18px}.course-group {padding:16px}}
-</style>

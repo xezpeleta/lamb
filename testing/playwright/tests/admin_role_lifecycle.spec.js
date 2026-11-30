@@ -117,7 +117,7 @@ test.describe.serial("Admin Role Lifecycle (issue #245)", () => {
     await logoutAndLoginAs(page, testAdminEmail, testAdminPassword);
 
     // Admin link should be visible in the nav
-    await expect(page.getByRole("link", { name: "Admin" })).toBeVisible({
+    await expect(page.getByRole("link", { name: "Organizations", exact: true })).toBeVisible({
       timeout: 10_000,
     });
 
@@ -127,13 +127,13 @@ test.describe.serial("Admin Role Lifecycle (issue #245)", () => {
 
     // Dashboard tab and stats should render (not a 403)
     await expect(
-      page.getByRole("button", { name: "Dashboard" })
+      page.getByRole("link", { name: "Dashboard", exact: true })
     ).toBeVisible({ timeout: 10_000 });
     await expect(
-      page.getByRole("button", { name: "Users", exact: true })
+      page.getByRole("link", { name: "Users", exact: true })
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Organizations", exact: true })
+      page.getByRole("link", { name: "Organizations", exact: true })
     ).toBeVisible();
 
     // Quick-action buttons prove the stats API responded
@@ -295,7 +295,7 @@ test.describe.serial("Admin Role Lifecycle (issue #245)", () => {
 
     // Admin link should NOT be visible (user is not logged in)
     await expect(
-      page.getByRole("link", { name: "Admin" })
+      page.getByRole("link", { name: "Organizations", exact: true })
     ).not.toBeVisible({ timeout: 3_000 });
 
     console.log(

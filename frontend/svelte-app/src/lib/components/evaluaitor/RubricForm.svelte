@@ -3,11 +3,9 @@
   import { createEventDispatcher } from 'svelte';
   import { _, locale } from '$lib/i18n';
   import { createRubric, updateRubric } from '$lib/services/rubricService';
+  import { Alert, Button, Card, Field, Icon, Spinner, inputClass } from '$lib/ui';
 
   const dispatch = createEventDispatcher();
-
-  // Default text for when i18n isn't loaded yet
-  let localeLoaded = $state(!!$locale);
 
   // Props
   let { rubric = null } = $props();
@@ -93,13 +91,13 @@
       }
 
       clearWorkspaceDirty(submittedForm);
-      success = localeLoaded ? $_('rubrics.form.successMessage', { default: 'Rubric saved successfully!' }) : 'Rubric saved successfully!';
+      success = $locale ? $_('rubrics.form.successMessage', { default: 'Rubric saved successfully!' }) : 'Rubric saved successfully!';
 
       // Dispatch success event
       dispatch('formSuccess', { rubricId: result.rubricId || result.id });
 
     } catch (err) {
-      error = err.message || (localeLoaded ? $_('rubrics.form.errorMessage', { default: 'Failed to save rubric' }) : 'Failed to save rubric');
+      error = err.message || ($locale ? $_('rubrics.form.errorMessage', { default: 'Failed to save rubric' }) : 'Failed to save rubric');
     } finally {
       isSubmitting = false;
     }
@@ -153,15 +151,15 @@
   function getMaxScoreHint(scoringType) {
     switch (scoringType) {
       case 'points':
-        return localeLoaded ? $_('rubrics.form.pointsHint', { default: 'Total possible points (e.g., 10, 20, 100)' }) : 'Total possible points (e.g., 10, 20, 100)';
+        return $locale ? $_('rubrics.form.pointsHint', { default: 'Total possible points (e.g., 10, 20, 100)' }) : 'Total possible points (e.g., 10, 20, 100)';
       case 'percentage':
-        return localeLoaded ? $_('rubrics.form.percentageHint', { default: 'Always 100 for percentage scoring' }) : 'Always 100 for percentage scoring';
+        return $locale ? $_('rubrics.form.percentageHint', { default: 'Always 100 for percentage scoring' }) : 'Always 100 for percentage scoring';
       case 'holistic':
-        return localeLoaded ? $_('rubrics.form.holisticHint', { default: 'Highest performance level (e.g., 4, 5, 6)' }) : 'Highest performance level (e.g., 4, 5, 6)';
+        return $locale ? $_('rubrics.form.holisticHint', { default: 'Highest performance level (e.g., 4, 5, 6)' }) : 'Highest performance level (e.g., 4, 5, 6)';
       case 'single-point':
-        return localeLoaded ? $_('rubrics.form.singlePointHint', { default: 'Number of criteria (typically 3-6)' }) : 'Number of criteria (typically 3-6)';
+        return $locale ? $_('rubrics.form.singlePointHint', { default: 'Number of criteria (typically 3-6)' }) : 'Number of criteria (typically 3-6)';
       case 'checklist':
-        return localeLoaded ? $_('rubrics.form.checklistHint', { default: 'Number of checklist items' }) : 'Number of checklist items';
+        return $locale ? $_('rubrics.form.checklistHint', { default: 'Number of checklist items' }) : 'Number of checklist items';
       default:
         return '10';
     }
@@ -170,15 +168,15 @@
   function getScoringTypeExplanation(scoringType) {
     switch (scoringType) {
       case 'points':
-        return localeLoaded ? $_('rubrics.form.pointsExplanation', { default: 'Analytic scoring with points for each criterion' }) : 'Analytic scoring with points for each criterion';
+        return $locale ? $_('rubrics.form.pointsExplanation', { default: 'Analytic scoring with points for each criterion' }) : 'Analytic scoring with points for each criterion';
       case 'percentage':
-        return localeLoaded ? $_('rubrics.form.percentageExplanation', { default: 'Scores expressed as percentages (0-100%)' }) : 'Scores expressed as percentages (0-100%)';
+        return $locale ? $_('rubrics.form.percentageExplanation', { default: 'Scores expressed as percentages (0-100%)' }) : 'Scores expressed as percentages (0-100%)';
       case 'holistic':
-        return localeLoaded ? $_('rubrics.form.holisticExplanation', { default: 'Single overall score (e.g., 1-4 scale)' }) : 'Single overall score (e.g., 1-4 scale)';
+        return $locale ? $_('rubrics.form.holisticExplanation', { default: 'Single overall score (e.g., 1-4 scale)' }) : 'Single overall score (e.g., 1-4 scale)';
       case 'single-point':
-        return localeLoaded ? $_('rubrics.form.singlePointExplanation', { default: 'Focus on meeting/not meeting expectations' }) : 'Focus on meeting/not meeting expectations';
+        return $locale ? $_('rubrics.form.singlePointExplanation', { default: 'Focus on meeting/not meeting expectations' }) : 'Focus on meeting/not meeting expectations';
       case 'checklist':
-        return localeLoaded ? $_('rubrics.form.checklistExplanation', { default: 'Simple present/absent or yes/no format' }) : 'Simple present/absent or yes/no format';
+        return $locale ? $_('rubrics.form.checklistExplanation', { default: 'Simple present/absent or yes/no format' }) : 'Simple present/absent or yes/no format';
       default:
         return '';
     }
@@ -200,323 +198,201 @@
       }
     }
   });
+
+  /** @param {string} key @param {string} fallback */
+  const t = (key, fallback) => ($locale ? $_(key, { default: fallback }) : fallback);
 </script>
 
-<div class="max-w-6xl mx-auto">
-  <div class="bg-white shadow rounded-lg p-6">
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900">
-        {formState === 'create'
-          ? (localeLoaded ? $_('rubrics.form.createTitle', { default: 'Create New Rubric' }) : 'Create New Rubric')
-          : (localeLoaded ? $_('rubrics.form.editTitle', { default: 'Edit Rubric' }) : 'Edit Rubric')
-        }
-      </h2>
-      <p class="mt-1 text-sm text-gray-600">
-        {localeLoaded ? $_('rubrics.form.description', { default: 'Define your assessment criteria and performance levels' }) : 'Define your assessment criteria and performance levels'}
-      </p>
-    </div>
+<form onsubmit={handleSubmit} class="flex w-full max-w-3xl flex-col gap-5">
+  <Card title={t('rubrics.metadataForm.heading', 'Rubric Information')}>
+    <div class="flex flex-col gap-4">
+      <Field id="title" label={t('rubrics.form.title', 'Title')} required>
+        <input
+          type="text"
+          id="title"
+          bind:value={title}
+          required
+          class={inputClass}
+          placeholder={t('rubrics.form.titlePlaceholder', 'e.g., Essay Writing Rubric')}
+        />
+      </Field>
 
-    <!-- AI Generation Button -->
-    {#if formState === 'create'}
-      <div class="mb-6">
-        <button
-          type="button"
-          onclick={() => dispatch('openAIModal')}
-          class="inline-flex items-center px-4 py-2 border border-blue-300 text-sm font-medium rounded-md text-blue-700 bg-blue-50 hover:bg-blue-100"
-        >
-          <svg class="-ml-1 mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-          </svg>
-          ⚡ {localeLoaded ? $_('rubrics.ai.generateButton', { default: 'Generate with AI' }) : 'Generate with AI'}
-        </button>
-      </div>
-    {/if}
+      <Field id="description" label={t('rubrics.form.descriptionLabel', 'Description')}>
+        <textarea
+          id="description"
+          bind:value={description}
+          rows="3"
+          class={inputClass}
+          placeholder={t('rubrics.form.descriptionPlaceholder', 'Describe what this rubric assesses...')}
+        ></textarea>
+      </Field>
 
-    <!-- Form -->
-    <form onsubmit={handleSubmit}>
-      <!-- Basic Information -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        <div>
-          <label for="title" class="block text-sm font-medium text-gray-700">
-            {localeLoaded ? $_('rubrics.form.title', { default: 'Title' }) : 'Title'} <span class="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            id="title"
-            bind:value={title}
-            required
-            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-            placeholder={localeLoaded ? $_('rubrics.form.titlePlaceholder', { default: 'e.g., Essay Writing Rubric' }) : 'e.g., Essay Writing Rubric'}
-          />
-        </div>
-
-        <div>
-          <label for="subject" class="block text-sm font-medium text-gray-700">
-            {localeLoaded ? $_('rubrics.form.subject', { default: 'Subject' }) : 'Subject'}
-          </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <Field id="subject" label={t('rubrics.form.subject', 'Subject')}>
           <input
             type="text"
             id="subject"
             bind:value={subject}
-            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-            placeholder={localeLoaded ? $_('rubrics.form.subjectPlaceholder', { default: 'e.g., Mathematics, English, Science' }) : 'e.g., Mathematics, English, Science'}
+            class={inputClass}
+            placeholder={t('rubrics.form.subjectPlaceholder', 'e.g., Mathematics, English, Science')}
           />
-        </div>
-      </div>
+        </Field>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        <div>
-          <label for="gradeLevel" class="block text-sm font-medium text-gray-700">
-            {localeLoaded ? $_('rubrics.form.gradeLevel', { default: 'Grade Level' }) : 'Grade Level'}
-          </label>
-          <select
-            id="gradeLevel"
-            bind:value={gradeLevel}
-            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="undefined">{localeLoaded ? $_('rubrics.form.gradeUndefined', { default: 'Undefined' }) : 'Undefined'}</option>
+        <Field id="gradeLevel" label={t('rubrics.form.gradeLevel', 'Grade Level')}>
+          <select id="gradeLevel" bind:value={gradeLevel} class={inputClass}>
+            <option value="undefined">{t('rubrics.form.gradeUndefined', 'Undefined')}</option>
             <option value="K-2">K-2</option>
             <option value="3-5">3-5</option>
             <option value="6-8">6-8</option>
             <option value="9-12">9-12</option>
             <option value="Higher Education">Higher Education</option>
           </select>
-        </div>
+        </Field>
 
-        <div>
-          <label for="scoringType" class="block text-sm font-medium text-gray-700">
-            {localeLoaded ? $_('rubrics.form.scoringType', { default: 'Scoring Type' }) : 'Scoring Type'}
-          </label>
-          <select
-            id="scoringType"
-            bind:value={scoringType}
-            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-          >
+        <Field id="scoringType" label={t('rubrics.form.scoringType', 'Scoring Type')} help={getScoringTypeExplanation(scoringType)}>
+          <select id="scoringType" bind:value={scoringType} class={inputClass}>
             <option value="points">Points</option>
             <option value="percentage">Percentage</option>
             <option value="holistic">Holistic</option>
             <option value="single-point">Single Point</option>
             <option value="checklist">Checklist</option>
           </select>
-        </div>
-      </div>
+        </Field>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        <div>
-          <label for="maxScore" class="block text-sm font-medium text-gray-700">
-            {localeLoaded ? $_('rubrics.form.maxScore', { default: 'Maximum Score' }) : 'Maximum Score'}
-          </label>
+        <Field id="maxScore" label={t('rubrics.form.maxScore', 'Maximum Score')} help={getMaxScoreHint(scoringType)}>
           <input
             type="number"
             id="maxScore"
             bind:value={maxScore}
             min="1"
             max="1000"
-            class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+            class="{inputClass} tabular-nums"
             placeholder={getMaxScoreHint(scoringType)}
           />
-          <p class="mt-1 text-xs text-gray-500">
-            {getMaxScoreHint(scoringType)}
-          </p>
-        </div>
-        <div class="flex items-end">
-          <div class="text-sm text-gray-600 bg-gray-50 p-3 rounded border">
-            <strong>{localeLoaded ? $_('rubrics.form.scoringExplanation', { default: 'About Scoring Types:' }) : 'About Scoring Types:'}</strong><br>
-            {getScoringTypeExplanation(scoringType)}
-          </div>
-        </div>
+        </Field>
       </div>
+    </div>
+  </Card>
 
-      <div class="mb-6">
-        <label for="description" class="block text-sm font-medium text-gray-700">
-          {localeLoaded ? $_('rubrics.form.description', { default: 'Description' }) : 'Description'}
-        </label>
-        <textarea
-          id="description"
-          bind:value={description}
-          rows="3"
-          class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-          placeholder={localeLoaded ? $_('rubrics.form.descriptionPlaceholder', { default: 'Describe what this rubric assesses...' }) : 'Describe what this rubric assesses...'}
-        ></textarea>
-      </div>
+  <Card title={t('rubrics.form.criteria', 'Assessment Criteria')} padded={false}>
+    {#snippet aside()}
+      <Button size="sm" onclick={addCriterion}><Icon name="plus" size={14} />{t('rubrics.form.addCriterion', 'Add Criterion')}</Button>
+    {/snippet}
 
-      <!-- Criteria Section -->
-      <div class="mb-6">
-        <div class="flex justify-between items-center mb-4">
-          <h3 class="text-lg font-medium text-gray-900">
-            {localeLoaded ? $_('rubrics.form.criteria', { default: 'Assessment Criteria' }) : 'Assessment Criteria'}
-          </h3>
-          <button
-            type="button"
-            onclick={addCriterion}
-            class="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded text-blue-600 bg-blue-100 hover:bg-blue-200"
-          >
-            <svg class="-ml-1 mr-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-            </svg>
-            {localeLoaded ? $_('rubrics.form.addCriterion', { default: 'Add Criterion' }) : 'Add Criterion'}
-          </button>
-        </div>
-
-        {#each criteria as criterion, criterionIndex}
-          <div class="border border-gray-200 rounded-md p-4 mb-4">
-            <div class="flex justify-between items-start mb-3">
-              <h4 class="text-md font-medium text-gray-900">
-                {localeLoaded ? $_('rubrics.form.criterion', { default: 'Criterion' }) : 'Criterion'} {criterionIndex + 1}
-              </h4>
-              {#if criteria.length > 1}
-                <button
-                  type="button"
-                  onclick={() => removeCriterion(criterionIndex)}
-                  class="text-red-600 hover:text-red-800 p-1"
-                  title={localeLoaded ? $_('common.remove', { default: 'Remove' }) : 'Remove'}
-                >
-                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                  </svg>
-                </button>
-              {/if}
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
-              <div class="md:col-span-2">
-                <label for="criterion-name-{criterionIndex}" class="block text-sm font-medium text-gray-700">
-                  {localeLoaded ? $_('rubrics.form.criterionName', { default: 'Name' }) : 'Name'}
-                </label>
-                <input
-                  id="criterion-name-{criterionIndex}"
-                  type="text"
-                  bind:value={criterion.name}
-                  class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-                  placeholder={localeLoaded ? $_('rubrics.form.criterionNamePlaceholder', { default: 'e.g., Content Knowledge' }) : 'e.g., Content Knowledge'}
-                />
-              </div>
-              <div>
-                <label for="criterion-weight-{criterionIndex}" class="block text-sm font-medium text-gray-700">
-                  {localeLoaded ? $_('rubrics.form.weight', { default: 'Weight (%)' }) : 'Weight (%)'}
-                </label>
-                <input
-                  id="criterion-weight-{criterionIndex}"
-                  type="number"
-                  bind:value={criterion.weight}
-                  min="0"
-                  max="100"
-                  class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="criterion-description-{criterionIndex}" class="block text-sm font-medium text-gray-700">
-                {localeLoaded ? $_('rubrics.form.criterionDescription', { default: 'Description' }) : 'Description'}
-              </label>
-              <textarea
-                id="criterion-description-{criterionIndex}"
-                bind:value={criterion.description}
-                rows="2"
-                class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-                placeholder={localeLoaded ? $_('rubrics.form.criterionDescriptionPlaceholder', { default: 'Describe what this criterion assesses...' }) : 'Describe what this criterion assesses...'}
-              ></textarea>
-            </div>
-
-            <!-- Performance Levels -->
-            <div class="mb-3">
-              <div class="flex justify-between items-center mb-2">
-                <h5 class="text-sm font-medium text-gray-700">
-                  {localeLoaded ? $_('rubrics.form.performanceLevels', { default: 'Performance Levels' }) : 'Performance Levels'}
-                </h5>
-                <button
-                  type="button"
-                  onclick={() => addLevel(criterionIndex)}
-                  class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-blue-600 bg-blue-100 hover:bg-blue-200"
-                >
-                  <svg class="-ml-1 mr-1 h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                  </svg>
-                  {localeLoaded ? $_('rubrics.form.addLevel', { default: 'Add Level' }) : 'Add Level'}
-                </button>
-              </div>
-
-              {#each criterion.levels as level, levelIndex}
-                <div class="flex items-start space-x-2 mb-3">
-                  <input
-                    type="number"
-                    bind:value={level.score}
-                    class="w-16 border border-gray-300 rounded px-2 py-1 text-sm"
-                    min="0"
-                  />
-                  <input
-                    type="text"
-                    bind:value={level.label}
-                    class="w-32 border border-gray-300 rounded px-2 py-1 text-sm"
-                    placeholder={localeLoaded ? $_('rubrics.form.levelLabel', { default: 'Label' }) : 'Label'}
-                  />
-                  <textarea
-                    bind:value={level.description}
-                    rows="3"
-                    class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
-                    placeholder={localeLoaded ? $_('rubrics.form.levelDescription', { default: 'Description' }) : 'Description'}
-                  ></textarea>
-                  {#if criterion.levels.length > 2}
-                    <button
-                      type="button"
-                      onclick={() => removeLevel(criterionIndex, levelIndex)}
-                      class="text-red-600 hover:text-red-800 p-1 mt-1"
-                      title={localeLoaded ? $_('common.remove', { default: 'Remove' }) : 'Remove'}
-                    >
-                      <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                      </svg>
-                    </button>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          </div>
-        {/each}
-      </div>
-
-      <!-- Error/Success Messages -->
-      {#if error}
-        <div class="mb-4 bg-red-50 border border-red-200 rounded-md p-4">
-          <div class="text-sm text-red-700">{error}</div>
-        </div>
-      {/if}
-
-      {#if success}
-        <div class="mb-4 bg-green-50 border border-green-200 rounded-md p-4">
-          <div class="text-sm text-green-700">{success}</div>
-        </div>
-      {/if}
-
-      <!-- Form Actions -->
-      <div class="flex justify-end space-x-3">
-        <button
-          type="button"
-          onclick={() => history.back()}
-          class="px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-        >
-          {localeLoaded ? $_('common.cancel', { default: 'Cancel' }) : 'Cancel'}
-        </button>
-        <button
-          type="submit"
-          disabled={isSubmitting || !title.trim()}
-          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-        >
-          {#if isSubmitting}
-            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            {localeLoaded ? $_('common.saving', { default: 'Saving...' }) : 'Saving...'}
-          {:else}
-            {formState === 'create'
-              ? (localeLoaded ? $_('common.create', { default: 'Create Rubric' }) : 'Create Rubric')
-              : (localeLoaded ? $_('common.save', { default: 'Save Changes' }) : 'Save Changes')
-            }
+    {#each criteria as criterion, criterionIndex}
+      <div class="flex flex-col gap-4 border-t border-line px-5 py-4">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-sm font-semibold text-ink">{t('rubrics.form.criterion', 'Criterion')} {criterionIndex + 1}</h3>
+          {#if criteria.length > 1}
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              onclick={() => removeCriterion(criterionIndex)}
+              title={t('common.remove', 'Remove')}
+              aria-label="{t('common.remove', 'Remove')}: {t('rubrics.form.criterion', 'Criterion')} {criterionIndex + 1}"
+            >
+              <Icon name="trash" size={15} />
+            </Button>
           {/if}
-        </button>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+          <Field id="criterion-name-{criterionIndex}" label={t('rubrics.form.criterionName', 'Name')}>
+            <input
+              id="criterion-name-{criterionIndex}"
+              type="text"
+              bind:value={criterion.name}
+              class={inputClass}
+              placeholder={t('rubrics.form.criterionNamePlaceholder', 'e.g., Content Knowledge')}
+            />
+          </Field>
+          <Field id="criterion-weight-{criterionIndex}" label={t('rubrics.form.weight', 'Weight (%)')}>
+            <input
+              id="criterion-weight-{criterionIndex}"
+              type="number"
+              bind:value={criterion.weight}
+              min="0"
+              max="100"
+              class="{inputClass} tabular-nums"
+            />
+          </Field>
+        </div>
+
+        <Field id="criterion-description-{criterionIndex}" label={t('rubrics.form.criterionDescription', 'Description')}>
+          <textarea
+            id="criterion-description-{criterionIndex}"
+            bind:value={criterion.description}
+            rows="2"
+            class={inputClass}
+            placeholder={t('rubrics.form.criterionDescriptionPlaceholder', 'Describe what this criterion assesses...')}
+          ></textarea>
+        </Field>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-3">
+            <h4 class="text-sm font-semibold text-ink">{t('rubrics.form.performanceLevels', 'Performance Levels')}</h4>
+            <Button variant="ghost" size="sm" onclick={() => addLevel(criterionIndex)}>
+              <Icon name="plus" size={14} />{t('rubrics.form.addLevel', 'Add Level')}
+            </Button>
+          </div>
+
+          <ul class="flex flex-col gap-3">
+            {#each criterion.levels as level, levelIndex}
+              <li class="grid grid-cols-[4.5rem_minmax(0,1fr)_1.75rem] items-start gap-2 sm:grid-cols-[4.5rem_9rem_minmax(0,1fr)_1.75rem]">
+                <input
+                  type="number"
+                  bind:value={level.score}
+                  class="{inputClass} tabular-nums"
+                  min="0"
+                  aria-label={t('rubrics.form.levelScore', 'Score')}
+                  title={t('rubrics.form.levelScore', 'Score')}
+                />
+                <input
+                  type="text"
+                  bind:value={level.label}
+                  class={inputClass}
+                  placeholder={t('rubrics.form.levelLabel', 'Label')}
+                  aria-label={t('rubrics.form.levelLabel', 'Label')}
+                />
+                <textarea
+                  bind:value={level.description}
+                  rows="3"
+                  class="{inputClass} order-last col-span-full sm:order-none sm:col-span-1"
+                  placeholder={t('rubrics.form.levelDescription', 'Description')}
+                  aria-label={t('rubrics.form.levelDescription', 'Description')}
+                ></textarea>
+                {#if criterion.levels.length > 2}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    onclick={() => removeLevel(criterionIndex, levelIndex)}
+                    title={t('common.remove', 'Remove')}
+                    aria-label="{t('common.remove', 'Remove')}: {level.label}"
+                  >
+                    <Icon name="close" size={14} />
+                  </Button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
       </div>
-    </form>
+    {/each}
+  </Card>
+
+  {#if error}<Alert tone="danger">{error}</Alert>{/if}
+  {#if success}<Alert tone="success">{success}</Alert>{/if}
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <Button onclick={() => history.back()}>{t('common.cancel', 'Cancel')}</Button>
+    <Button variant="primary" type="submit" disabled={isSubmitting || !title.trim()}>
+      {#if isSubmitting}
+        <Spinner />{t('common.saving', 'Saving...')}
+      {:else}
+        {formState === 'create' ? t('common.create', 'Create Rubric') : t('common.save', 'Save Changes')}
+      {/if}
+    </Button>
   </div>
-</div>
+</form>

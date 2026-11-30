@@ -102,9 +102,9 @@ test.describe.serial("URL ingestion and query verification", () => {
     await kbNameInput.fill(createdKbName);
 
     // Submit KB creation
-    const submitButton = page.locator("div.fixed button.border-transparent", {
-      hasText: /Crear Base de Conocimiento|Create Knowledge Base/i,
-    });
+    const submitButton = page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Crear Base de Conocimiento|Create Knowledge Base/i });
     await expect(submitButton).toBeVisible();
     await submitButton.click();
 
@@ -184,9 +184,7 @@ test.describe.serial("URL ingestion and query verification", () => {
     }
 
     // Click "Run Ingestion"
-    const runButton = page.locator("div.border-t > div.px-4 button", {
-      hasText: /Run Ingestion/i,
-    });
+    const runButton = page.getByRole("button", { name: /Run Ingestion/i });
     await expect(runButton).toBeVisible();
     await runButton.click();
 

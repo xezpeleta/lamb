@@ -118,7 +118,7 @@ test.describe.serial("Creator flow (KB + ingest + query)", () => {
     // Click the delete button (red button with "Delete" text)
     const deleteButton = page
       .locator(`tr:has-text("${kbName}")`)
-      .locator("button.text-red-600", { hasText: /delete/i });
+      .getByRole("button", { name: "Delete" });
     await expect(deleteButton).toBeVisible({ timeout: 5_000 });
     await deleteButton.click();
 
@@ -213,10 +213,13 @@ test.describe("Creator flow (assistants + chat)", () => {
     await expect(assistantRow).toBeVisible({ timeout: 10_000 });
 
     // Click the delete button (trash icon)
-    const deleteButton = page
-      .locator(`tr:has-text("${assistantName}")`)
-      .getByRole("button", { name: /delete/i })
-      .first();
+    // Row actions live in a menu; open it, then pick Delete
+    await page
+      .locator(`li:has-text("${assistantName}")`)
+      .getByRole("button", { name: /actions/i })
+      .first()
+      .click();
+    const deleteButton = page.getByRole("menuitem", { name: /delete/i }).first();
     await expect(deleteButton).toBeVisible({ timeout: 5_000 });
     await deleteButton.click();
 
@@ -257,12 +260,13 @@ test.describe("Creator flow (assistants + chat)", () => {
 
     // Check if the assistant exists by looking for the Chat button
     // If not found, the assistant might not exist - skip the test
-    const chatTab = page.getByRole("button", { name: /Chat with/i });
+    // Chat lives in the "Test" tab of the assistant
+    const chatTab = page.getByRole("tab", { name: /^Test$/i });
     const chatTabExists = await chatTab.isVisible().catch(() => false);
 
     if (!chatTabExists) {
       // Also try with getByText as fallback
-      const chatTabAlt = page.getByText(/Chat with/i).first();
+      const chatTabAlt = page.getByText(/^Test$/i).first();
       const chatTabAltExists = await chatTabAlt.isVisible().catch(() => false);
 
       if (!chatTabAltExists) {

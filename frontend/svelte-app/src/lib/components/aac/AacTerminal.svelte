@@ -11,6 +11,7 @@
     import { agentWelcome } from '$lib/utils/aacWelcome.js';
     import { turnEndText } from '$lib/utils/aacTurnStatus.js';
     import AacExecution from './AacExecution.svelte';
+    import { Button, Dialog, Icon, Spinner } from '$lib/ui';
 
 	// Abort any in-flight stream when the component unmounts so the fetch
 	// and getReader() loop stop running in the background (#352, H3).
@@ -145,9 +146,6 @@
     }
 
 
-	/** @type {boolean} */
-	let darkMode = $state(false);
-
 	/** @type {HTMLElement|null} */
 	let scrollContainer = null;
 
@@ -162,21 +160,21 @@
 
 	// Derive the latest canvas from the transcript, never mutate state while rendering.
 	let dismissedCanvas = $state(null);
-    let canvasDialog = $state(null);
-    function expandCanvas() { canvasDialog?.showModal(); canvasDialog?.querySelector("[data-canvas-back]")?.focus(); }
+    let canvasOpen = $state(false);
+    async function expandCanvas() {
+        canvasOpen = true;
+        await tick();
+        /** @type {HTMLElement | null} */ (document.querySelector('[data-canvas-back]'))?.focus();
+    }
 	let latestCanvas = $derived(canvasFromMessages(messages));
 	let canvasData = $derived(latestCanvas?.key === dismissedCanvas ? null : latestCanvas);
+    $effect(() => { if (!canvasData) canvasOpen = false; });
 
 	function renderAssistantMessage(content) {
 		return renderMarkdown(splitCanvasContent(content).text);
 	}
 
 	onMount(async () => {
-		// Check system preference
-		if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-			darkMode = true;
-		}
-
 		if (skillStartup) {
             startupSessions.update(ids => { const next = new Set(ids); next.delete(sessionId); return next; });
 			// New skill session — trigger startup stream immediately
@@ -352,10 +350,6 @@
 		}
 	}
 
-	function toggleDarkMode() {
-		darkMode = !darkMode;
-	}
-
 	/**
 	 * Render markdown to sanitized HTML (DOMPurify-backed; #417).
 	 * @param {string} text
@@ -368,145 +362,101 @@
 	}
 </script>
 
-<div class="flex flex-col h-full min-h-0 gap-0">
+<div class="flex h-full min-h-0 w-full flex-col bg-surface text-sm text-ink">
 {#if responsePolicy?.fallback_applied}
-    <div role="status" class="px-3 py-2 text-sm bg-amber-50 text-amber-900 border-b border-amber-200">
+    <div role="status" class="border-b border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
         {languageNames[responsePolicy.requested_language]} → {languageNames[responsePolicy.effective_language]}
         <span> · LAMB LEGATUS · {$_('aacSettings.policyLabel')}</span>
     </div>
 {/if}
-<!-- Terminal panel -->
-<div
-	class="flex flex-col font-sans text-sm rounded-lg border overflow-hidden w-full h-full min-h-0"
-	class:bg-gray-900={darkMode}
-	class:text-green-400={darkMode}
-	class:border-gray-700={darkMode}
-	class:bg-gray-50={!darkMode}
-	class:text-gray-800={!darkMode}
-	class:border-gray-300={!darkMode}
->
-	<!-- Header -->
     <AacExecution {sessionId} {execution} language={responsePolicy?.effective_language || 'en'} busy={loading || historyLoading}
         refresh={async () => loadApproval(await getSession(sessionId))}
         restore={(id) => handleSend(null, `Prepare restoration of change ${id} using lamb change restore ${id}.`)} />
-	<div
-		class="flex items-center justify-between px-3 py-1.5 border-b text-xs"
-		class:border-gray-700={darkMode}
-		class:bg-gray-800={darkMode}
-		class:border-gray-300={!darkMode}
-		class:bg-gray-100={!darkMode}
-	>
-		<span class="opacity-60 truncate" title={sessionTitle}>{sessionTitle}</span>
-		<div class="flex gap-2 items-center">
-			{#if advancedMode && lastStats}
-				<button
-					onclick={() => showStats = !showStats}
-					class="opacity-40 hover:opacity-80 transition-opacity cursor-pointer"
-					title="Toggle tool details"
-				>
-					{lastStats.tool_calls || 0} tools, {Math.round(lastStats.total_tool_time_ms || 0)}ms
-					{showStats ? '▴' : '▾'}
-				</button>
-			{/if}
+
+	<!-- Conversation title and, in advanced mode, the figures of the last turn -->
+	<div class="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 text-xs text-muted">
+		<span class="truncate" title={sessionTitle}>{sessionTitle}</span>
+		{#if advancedMode && lastStats}
 			<button
-				onclick={toggleDarkMode}
-				class="opacity-60 hover:opacity-100 transition-opacity"
-				title="Toggle dark/light mode"
+				type="button"
+				onclick={() => showStats = !showStats}
+				aria-expanded={showStats}
+				class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded font-mono tabular-nums hover:text-ink focus-visible:outline-2 focus-visible:outline-ai"
+				title="Toggle tool details"
 			>
-				{darkMode ? '☀️' : '🌙'}
+				{lastStats.tool_calls || 0} tools, {Math.round(lastStats.total_tool_time_ms || 0)}ms
+				<Icon name={showStats ? 'chevronUp' : 'chevronDown'} size={12} />
 			</button>
-		</div>
+		{/if}
 	</div>
 
-	<!-- Stats Panel (collapsible) -->
 	{#if advancedMode && showStats && lastStats}
-		<div
-			class="px-4 py-2 text-xs border-b flex flex-wrap gap-x-6 gap-y-1"
-			class:border-gray-700={darkMode}
-			class:bg-gray-800={darkMode}
-			class:text-gray-400={darkMode}
-			class:border-gray-200={!darkMode}
-			class:bg-gray-50={!darkMode}
-			class:text-gray-500={!darkMode}
-		>
-			<span>Model: <strong class:text-gray-200={darkMode} class:text-gray-700={!darkMode}>{lastStats.model || '?'}</strong></span>
-			<span>Tool calls: <strong class:text-gray-200={darkMode} class:text-gray-700={!darkMode}>{lastStats.tool_calls || 0}</strong></span>
-			<span>Errors: <strong class:text-gray-200={darkMode} class:text-gray-700={!darkMode}>{lastStats.tool_errors || 0}</strong></span>
-			<span>Tool time: <strong class:text-gray-200={darkMode} class:text-gray-700={!darkMode}>{Math.round(lastStats.total_tool_time_ms || 0)}ms</strong></span>
-			<span>Turns: <strong class:text-gray-200={darkMode} class:text-gray-700={!darkMode}>{lastStats.turns || 0}</strong></span>
+		<div class="flex flex-wrap gap-x-5 gap-y-1 border-b border-line px-3 py-2 font-mono text-xs text-muted tabular-nums">
+			<span>Model: <strong class="font-semibold text-ink">{lastStats.model || '?'}</strong></span>
+			<span>Tool calls: <strong class="font-semibold text-ink">{lastStats.tool_calls || 0}</strong></span>
+			<span>Errors: <strong class="font-semibold text-ink">{lastStats.tool_errors || 0}</strong></span>
+			<span>Tool time: <strong class="font-semibold text-ink">{Math.round(lastStats.total_tool_time_ms || 0)}ms</strong></span>
+			<span>Turns: <strong class="font-semibold text-ink">{lastStats.turns || 0}</strong></span>
 		</div>
 	{/if}
 
 	<!-- Messages -->
-	<div
-		bind:this={scrollContainer}
-		class="flex-1 overflow-y-auto px-4 py-3 space-y-3"
-	>
+	<div bind:this={scrollContainer} class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-4">
 		{#each messages as msg}
 			{#if msg.role === 'user'}
-				<div class="my-3">
-					<hr class="border-t-2" class:border-blue-400={darkMode} class:border-blue-300={!darkMode}>
-					<div class="flex gap-2 py-2.5 px-2 rounded" class:bg-gray-800={darkMode} class:bg-blue-50={!darkMode}>
-						<span class="shrink-0 font-bold" class:text-cyan-400={darkMode} class:text-blue-600={!darkMode}>$</span>
-						<span style="white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0" class="font-semibold" class:text-gray-100={darkMode} class:text-gray-800={!darkMode}>{msg.content}</span>
-					</div>
-					<hr class="border-t-2" class:border-blue-400={darkMode} class:border-blue-300={!darkMode}>
-				</div>
+				<div class="ml-8 max-w-full min-w-0 self-end rounded-xl rounded-br-sm bg-sunken px-3 py-2 whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{msg.content}</div>
 			{:else if msg.role === 'assistant'}
-				<div class="aac-md pl-2 leading-relaxed font-sans text-sm" class:text-green-300={darkMode} class:text-gray-700={!darkMode}>
+				{#if msg.content}
+				<div class="aac-md mr-4 max-w-full min-w-0 self-start rounded-xl rounded-bl-sm bg-ai-soft px-3 py-2 leading-relaxed text-ink [overflow-wrap:anywhere]">
 					{@html renderAssistantMessage(msg.content)}
 				</div>
+				{/if}
 			{:else if msg.role === 'system'}
-				<div class="pl-2 opacity-50 italic text-xs">
+				<div class="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger [overflow-wrap:anywhere]">
 					{msg.content}
 				</div>
 			{/if}
 		{/each}
 
         {#if approval && !loading && !historyLoading}
-        <section aria-label="Approval" class="approval-controls">
+        <section aria-label="Approval" class="flex flex-col gap-2 rounded-xl border border-ai/40 bg-surface p-3">
             {#if editingApproval}
-                <p role="status">{approval.edit_hint}</p>
+                <p role="status" class="text-sm text-muted">{approval.edit_hint}</p>
             {/if}
             <div class="flex flex-wrap gap-2">
-                <button class="approval-primary" disabled={!!editingApproval} onclick={() => decideApproval('approve')}>{approval.approve_label}</button>
-                <button onclick={() => decideApproval('edit')}>{approval.edit_label}</button>
-                <button onclick={() => decideApproval('reject')}>{approval.cancel_label}</button>
+                <Button variant="ai" class="h-auto! min-h-9 whitespace-normal! focus-visible:outline-ai!" disabled={!!editingApproval} onclick={() => decideApproval('approve')}>{approval.approve_label}</Button>
+                <Button class="h-auto! min-h-9 whitespace-normal! focus-visible:outline-ai!" onclick={() => decideApproval('edit')}>{approval.edit_label}</Button>
+                <Button variant="ghost" class="h-auto! min-h-9 whitespace-normal! focus-visible:outline-ai!" onclick={() => decideApproval('reject')}>{approval.cancel_label}</Button>
             </div>
         </section>
         {/if}
         {#each charts as chart}
-        <a class="chart-link" data-chart-link={chart.id} onclick={() => sidebarOpen.set(false)} href={`${base}/moodle?tab=charts&chart=${encodeURIComponent(chart.id)}`}>{workspaceText($locale).open}: {chart.title} ↗</a>
+        <a class="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-ai underline [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai" data-chart-link={chart.id} onclick={() => sidebarOpen.set(false)} href={`${base}/moodle?tab=charts&chart=${encodeURIComponent(chart.id)}`}><Icon name="chart" size={16} />{workspaceText($locale).open}: {chart.title}<Icon name="external" size={14} /></a>
         {/each}
         {#if canvasData}
-        <button class="canvas-preview" onclick={expandCanvas}><strong>{canvasData.title || 'Canvas'}</strong><span>Expand canvas</span></button>
+        <button type="button" class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-left hover:border-ai focus-visible:outline-2 focus-visible:outline-ai" onclick={expandCanvas}><strong class="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{canvasData.title || 'Canvas'}</strong><span class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ai">Expand canvas<Icon name="chevronRight" size={14} /></span></button>
         {/if}
-        {#if stopped}<p role="status" class="text-sm">Stopped receiving the response. An action may still finish on the server; check its result before retrying.</p>{/if}
+        {#if stopped}<p role="status" class="text-xs text-muted">Stopped receiving the response. An action may still finish on the server; check its result before retrying.</p>{/if}
 		{#if loading && statusText}
-			<div class="pl-2 text-xs" class:text-yellow-300={darkMode} class:text-gray-600={!darkMode}>
-                <span role="status" aria-live="polite">{statusText}</span>
-                <span aria-hidden="true" class="ml-2 tabular-nums">{activitySeconds}s</span>
-                {#if lastActivity}<div class="mt-1 text-xs">{lastActivity}</div>{/if}
+			<div class="text-xs text-muted">
+                <div class="flex items-center gap-2">
+                    <Spinner size={12} class="text-ai" />
+                    <span role="status" aria-live="polite">{statusText}</span>
+                    <span aria-hidden="true" class="tabular-nums">{activitySeconds}s</span>
+                </div>
+                {#if lastActivity}<div class="mt-1 font-mono text-xs">{lastActivity}</div>{/if}
 			</div>
 		{:else if loading}
-			<div class="pl-2 opacity-60 animate-pulse">
-				▌
-			</div>
+			<div class="text-ai"><Spinner size={14} /></div>
 		{:else if doneText}
-			<div class="pl-2 text-xs" class:text-yellow-300={darkMode} class:text-gray-600={!darkMode}>
+			<div class="text-xs text-muted">
 				<span role="status" aria-live="polite" data-turn-status>{doneText}</span>
 			</div>
 		{/if}
 	</div>
 
 	<!-- Input -->
-	<div
-		class="flex items-center gap-2 px-3 py-2 border-t"
-		class:border-gray-700={darkMode}
-		class:bg-gray-800={darkMode}
-		class:border-gray-300={!darkMode}
-		class:bg-gray-100={!darkMode}
-	>
+	<div class="flex items-end gap-2 border-t border-line px-3 py-2">
         <textarea
             bind:this={inputEl}
             bind:value={inputText}
@@ -516,58 +466,30 @@
             aria-label="Message LAMB LEGATUS"
             title="Enter to send; Shift+Enter for a new line"
             placeholder={historyLoading ? 'Loading conversation...' : loading ? 'Waiting for LAMB LEGATUS...' : 'Type a message...'}
-            class="flex-1 min-w-0 resize-y min-h-[76px] max-h-[240px] bg-transparent outline-none placeholder:opacity-40"
+            class="max-h-[240px] min-h-[76px] min-w-0 flex-1 resize-y rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-muted focus:border-ai focus:ring-1 focus:ring-ai disabled:bg-sunken disabled:text-muted"
         ></textarea>
         {#if loading}
-        <button onclick={stopResponse} class="px-3 py-2 rounded border border-red-300 text-red-700" aria-label="Stop response">Stop</button>
+        <Button onclick={stopResponse} class="focus-visible:outline-ai!" aria-label="Stop response"><Icon name="stop" size={14} />Stop</Button>
         {:else}
-		<button
-			onclick={handleSend}
-			disabled={loading || historyLoading || !inputText.trim()}
-			class="px-2 py-0.5 rounded text-xs transition-opacity"
-			class:opacity-60={loading || !inputText.trim()}
-			class:hover:opacity-100={!loading && inputText.trim()}
-			class:bg-green-800={darkMode}
-			class:bg-blue-100={!darkMode}
-		>
-			Send
-		</button>
+		<Button variant="ai" class="focus-visible:outline-ai!" onclick={handleSend} disabled={loading || historyLoading || !inputText.trim()}><Icon name="send" size={14} />Send</Button>
         {/if}
 	</div>
-</div>
 {#if canvasData}
-<dialog bind:this={canvasDialog} class="canvas-dialog" aria-label={canvasData.title || 'Canvas'}>
-    <div class="canvas-heading">
-        <h2>{canvasData.title || 'Canvas'}</h2>
-        {#if loading}<button onclick={stopResponse}>Stop response</button>{/if}
-        <button onclick={() => canvasDialog.close()} data-canvas-back>Back to conversation</button>
-    </div>
-    <p class="canvas-caption">Agent canvas</p>
-    <div class="canvas-body aac-md">{@html renderMarkdown(canvasData.content)}</div>
-</dialog>
+<Dialog open={canvasOpen} title={canvasData.title || 'Canvas'} size="xl" id="aac-canvas" onclose={() => canvasOpen = false}>
+    <p class="mb-3 text-xs text-muted">Agent canvas</p>
+    <div class="aac-md [overflow-wrap:anywhere]">{@html renderMarkdown(canvasData.content)}</div>
+    {#snippet footer()}
+        {#if loading}<Button onclick={stopResponse}>Stop response</Button>{/if}
+        <Button onclick={() => canvasOpen = false} data-canvas-back>Back to conversation</Button>
+    {/snippet}
+</Dialog>
 {/if}
 </div>
 
 <style>
-    .chart-link { display:block; margin:8px 0; color:#2463a1; text-decoration:underline; font-size:.9rem; }
-    .approval-controls { border: 1px solid #94a3b8; border-radius: .6rem; padding: .8rem; }
-    .approval-controls button { border: 1px solid #64748b; border-radius: .4rem; padding: .5rem .8rem; background: #fff; color: #1e293b; cursor: pointer; }
-    .approval-controls .approval-primary { background: #1e40af; color: #fff; border-color: #1e40af; }
-    .approval-controls button:disabled { opacity: .45; cursor: default; }
-    .approval-controls p { margin-bottom: .6rem; }
-
-    .canvas-preview { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 14px; border: 1px solid #b3cce5; border-radius: 10px; background: #edf5fd; color: #173f64; text-align: left; }
-    .canvas-preview span { flex-shrink: 0; }
-    .canvas-dialog { position: fixed; inset: 0; margin: auto; width: min(960px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #bcccdc; border-radius: 12px; background: white; color: #172b40; }
-    .canvas-dialog::backdrop { background: #0c213b88; }
-    .canvas-heading { display: flex; align-items: center; gap: 16px; padding: 16px; border-bottom: 1px solid #d6e0ea; position: sticky; top: 0; background: white; }
-    .canvas-heading h2 { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
-    .canvas-heading button { border: 1px solid #94aec7; padding: 8px; border-radius: 6px; }
-    .canvas-caption { padding: 8px 20px 0; font-size: 12px; color: #62758a; }
-    .canvas-body { overflow: auto; padding: 20px; }
-    @media (max-width: 919px) { .canvas-dialog { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; } }
-
-	/* Markdown rendering inside the terminal */
+	/* Markdown inside a LEGATUS message or canvas */
+	:global(.aac-md > :first-child) { margin-top: 0; }
+	:global(.aac-md > :last-child) { margin-bottom: 0; }
 	:global(.aac-md table) {
 		border-collapse: collapse;
 		font-size: 0.8rem;
@@ -576,13 +498,12 @@
 	}
 	:global(.aac-md th),
 	:global(.aac-md td) {
-		border: 1px solid rgba(128, 128, 128, 0.3);
+		border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
 		padding: 0.25rem 0.5rem;
 		text-align: left;
 	}
 	:global(.aac-md th) {
 		font-weight: 600;
-		opacity: 0.8;
 	}
 	:global(.aac-md ul) {
 		padding-left: 1.25rem;
@@ -599,39 +520,47 @@
 		display: list-item;
 	}
 	:global(.aac-md p) {
-		margin: 0.25rem 0;
+		margin: 0.4rem 0;
 	}
 	:global(.aac-md h1),
 	:global(.aac-md h2),
 	:global(.aac-md h3) {
-		font-weight: 600;
-		margin: 0.5rem 0 0.25rem;
+		font-weight: 700;
+		margin: 0.6rem 0 0.25rem;
 	}
-	:global(.aac-md h1) { font-size: 1.1rem; }
+	:global(.aac-md h1) { font-size: 1.05rem; }
 	:global(.aac-md h2) { font-size: 1rem; }
-	:global(.aac-md h3) { font-size: 0.9rem; opacity: 0.85; }
+	:global(.aac-md h3) { font-size: 0.9rem; }
+	:global(.aac-md a) {
+		color: var(--color-ai);
+		text-decoration: underline;
+	}
 	:global(.aac-md code) {
 		font-family: ui-monospace, monospace;
 		font-size: 0.8rem;
 		padding: 0.1rem 0.3rem;
 		border-radius: 0.2rem;
-		background: rgba(128, 128, 128, 0.15);
+		background: color-mix(in srgb, var(--color-ink) 8%, transparent);
 	}
 	:global(.aac-md pre) {
 		font-family: ui-monospace, monospace;
 		font-size: 0.8rem;
 		padding: 0.5rem;
-		border-radius: 0.3rem;
-		background: rgba(0, 0, 0, 0.1);
+		border-radius: 0.375rem;
+		background: color-mix(in srgb, var(--color-ink) 8%, transparent);
 		overflow-x: auto;
-		margin: 0.25rem 0;
+		margin: 0.4rem 0;
+	}
+	:global(.aac-md pre code) {
+		padding: 0;
+		background: none;
 	}
 	:global(.aac-md strong) {
 		font-weight: 600;
 	}
 	:global(.aac-md hr) {
 		border: none;
-		border-top: 1px solid rgba(128, 128, 128, 0.2);
+		border-top: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
 		margin: 0.5rem 0;
 	}
 </style>

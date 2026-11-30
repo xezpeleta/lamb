@@ -19,6 +19,7 @@
 	import RubricSelector from './components/RubricSelector.svelte';
 	import ConfigurationPanel from './components/ConfigurationPanel.svelte';
 	import FormActions from './components/FormActions.svelte';
+	import { Alert, Card, Spinner } from '$lib/ui';
 
 	// Track mount status so async fetches that resolve after the user
 	// navigates away don't write state to a destroyed component. (#352, M13)
@@ -229,6 +230,8 @@
 		const validationError = validateSubmission(form);
 		if (validationError) {
 			form.formError = validationError;
+			// The prompt template is in the Advanced block: open it when the problem is there.
+			if (/prompt template/i.test(validationError)) form.isAdvancedMode = true;
 			form.formLoading = false;
 			return;
 		}
@@ -392,8 +395,7 @@
 
 </script>
 
-	<div class="p-4 md:p-6 border rounded-md shadow-sm bg-white">
-
+<div class="flex w-full max-w-3xl flex-col gap-5">
 	<AssistantFormHeader
 		formState={form.formState}
 		assistantId={form.initialAssistantData?.id}
@@ -402,22 +404,16 @@
 	/>
 
 	{#if $assistantConfigStore.loading && !form.configInitialized}
-		<p class="text-center text-gray-600 py-10">{$_('assistants.loadingConfig', { default: 'Loading configuration...' })}</p>
+		<p class="flex items-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />{$_('assistants.loadingConfig', { default: 'Loading configuration...' })}</p>
 	{:else if $assistantConfigStore.error}
-		<p class="text-center text-red-600 py-10">{$_('assistants.errorConfig', { default: 'Error loading configuration:' })} {$assistantConfigStore.error}</p>
+		<Alert tone="danger" title={$_('assistants.errorConfig', { default: 'Error loading configuration:' })}>{$assistantConfigStore.error}</Alert>
 	{:else if !form.configInitialized}
-		<p class="text-center text-gray-600 py-10">{$_('assistants.initializingForm', { default: 'Initializing form...' })}</p>
+		<p class="flex items-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />{$_('assistants.initializingForm', { default: 'Initializing form...' })}</p>
 	{:else}
 		<span hidden data-aac-resource={assistant?.id ? "assistant" : "assistant-create"} data-aac-id={assistant?.id || ""} data-aac-tab={assistant?.id ? "edit" : ""}></span>
-		<!-- Form starts here -->
-		<form
-			onsubmit={handleSubmit}
-			class="space-y-6"
-			id="assistant-form-main"
-		>
-			<div class="flex flex-col md:flex-row md:space-x-6">
-				<!-- Left Column: Main Fields -->
-				<div class="md:w-2/3 space-y-6">
+		<form onsubmit={handleSubmit} class="flex flex-col gap-5" id="assistant-form-main">
+			<Card>
+				<div class="flex flex-col gap-4">
 					<AssistantNameField bind:value={form.name} formState={form.formState} oninput={() => handleFieldChange(form)} />
 
 					<AssistantDescriptionField
@@ -433,62 +429,74 @@
 						oninput={() => handleFieldChange(form)}
 					/>
 
-				<AssistantPromptFields
-					bind:systemPrompt={form.system_prompt}
-					bind:promptTemplate={form.prompt_template}
-					templateFixed={rubricTemplateFixed}
-					ragPlaceholders={form.ragPlaceholders}
-					selectedPromptProcessor={form.selectedPromptProcessor}
-					formState={form.formState}
-					oninput={() => handleFieldChange(form)}
-					onTemplateApplied={() => {
-						form.formDirty = true;
-					}}
-				/>
-
-				{#if showRubricSelector}
-					<RubricSelector
-						rubrics={form.accessibleRubrics}
-						loading={form.loadingRubrics}
-						error={form.rubricError}
-						bind:selectedRubricId={form.selectedRubricId}
-						bind:rubricFormat={form.rubricFormat}
+					<AssistantPromptFields
+						part="system"
+						bind:systemPrompt={form.system_prompt}
+						bind:promptTemplate={form.prompt_template}
+						formState={form.formState}
+						oninput={() => handleFieldChange(form)}
+						onTemplateApplied={() => {
+							form.formDirty = true;
+						}}
 					/>
-				{/if}
-			</div>
+				</div>
+			</Card>
 
-			<!-- Right Column: Configuration -->
-			<div class="md:w-1/3">
-				<ConfigurationPanel
-					bind:promptFilters={form.promptFilters}
-					systemPrompt={form.system_prompt}
-					formState={form.formState}
-					{availableModels}
-					bind:isAdvancedMode={form.isAdvancedMode}
-					promptProcessors={form.promptProcessors}
-					connectorsList={form.connectorsList}
-					ragProcessors={form.ragProcessors}
-					bind:selectedPromptProcessor={form.selectedPromptProcessor}
-					bind:selectedConnector={form.selectedConnector}
-					bind:selectedLlm={form.selectedLlm}
-					bind:selectedRagProcessor={form.selectedRagProcessor}
-					bind:visionEnabled={form.visionEnabled}
-					bind:imageGenerationEnabled={form.imageGenerationEnabled}
-					bind:RAG_Top_k={form.RAG_Top_k}
-					ownedKnowledgeBases={form.ownedKnowledgeBases}
-					sharedKnowledgeBases={form.sharedKnowledgeBases}
-					bind:selectedKnowledgeBases={form.selectedKnowledgeBases}
-					loadingKnowledgeBases={form.loadingKnowledgeBases}
-					knowledgeBaseError={form.knowledgeBaseError}
-					userFiles={form.userFiles}
-					bind:selectedFilePath={form.selectedFilePath}
-					loadingFiles={form.loadingFiles}
-					fileError={form.fileError}
-					onFilesChanged={() => doFetchUserFiles(true)}
-					onchange={() => handleFieldChange(form)}
-				/>
-			</div>
-			</div>
+			<ConfigurationPanel
+				bind:promptFilters={form.promptFilters}
+				systemPrompt={form.system_prompt}
+				formState={form.formState}
+				{availableModels}
+				bind:isAdvancedMode={form.isAdvancedMode}
+				promptProcessors={form.promptProcessors}
+				connectorsList={form.connectorsList}
+				ragProcessors={form.ragProcessors}
+				bind:selectedPromptProcessor={form.selectedPromptProcessor}
+				bind:selectedConnector={form.selectedConnector}
+				bind:selectedLlm={form.selectedLlm}
+				bind:selectedRagProcessor={form.selectedRagProcessor}
+				bind:visionEnabled={form.visionEnabled}
+				bind:imageGenerationEnabled={form.imageGenerationEnabled}
+				bind:RAG_Top_k={form.RAG_Top_k}
+				ownedKnowledgeBases={form.ownedKnowledgeBases}
+				sharedKnowledgeBases={form.sharedKnowledgeBases}
+				bind:selectedKnowledgeBases={form.selectedKnowledgeBases}
+				loadingKnowledgeBases={form.loadingKnowledgeBases}
+				knowledgeBaseError={form.knowledgeBaseError}
+				userFiles={form.userFiles}
+				bind:selectedFilePath={form.selectedFilePath}
+				loadingFiles={form.loadingFiles}
+				fileError={form.fileError}
+				onFilesChanged={() => doFetchUserFiles(true)}
+				onchange={() => handleFieldChange(form)}
+			>
+				{#snippet knowledge()}
+					{#if showRubricSelector}
+						<RubricSelector
+							rubrics={form.accessibleRubrics}
+							loading={form.loadingRubrics}
+							error={form.rubricError}
+							bind:selectedRubricId={form.selectedRubricId}
+							bind:rubricFormat={form.rubricFormat}
+						/>
+					{/if}
+				{/snippet}
+				{#snippet advanced()}
+					<AssistantPromptFields
+						part="template"
+						bind:systemPrompt={form.system_prompt}
+						bind:promptTemplate={form.prompt_template}
+						templateFixed={rubricTemplateFixed}
+						ragPlaceholders={form.ragPlaceholders}
+						selectedPromptProcessor={form.selectedPromptProcessor}
+						formState={form.formState}
+						oninput={() => handleFieldChange(form)}
+						onTemplateApplied={() => {
+							form.formDirty = true;
+						}}
+					/>
+				{/snippet}
+			</ConfigurationPanel>
 
 			<FormActions
 				formState={form.formState}
@@ -497,9 +505,6 @@
 				successMessage={form.successMessage}
 				oncancel={switchToViewMode}
 			/>
-
 		</form>
 	{/if}
-
-
 </div>

@@ -28,6 +28,10 @@
 	let processedToken = $state(/** @type {string | null} */ (null));
 	let sessionError = $state(/** @type {string | null} */ (null));
 	// Protected pages never render without a session; the landing page shows the login (#260, #218).
+	// The sidebar needs room next to the page: below that, and when LAMB LEGATUS takes its share
+	// of the window, it becomes a drawer opened from a top bar.
+	let innerWidth = $state(1280);
+	let navCompact = $derived(innerWidth - ($sidebarOpen && !$sidebarMobile ? $sidebarWidth : 0) < 1000);
 	let loginRequired = $derived(needsLogin($page.url.pathname, !!$user.isLoggedIn, base));
 	$effect(() => {
 		if (browser && sessionReady && loginRequired) goto(`${base}/`, { replaceState: true });
@@ -111,20 +115,22 @@
 	});
 </script>
 
-<div class="min-h-screen bg-gray-50 text-gray-900 flex flex-col">
-	<div class="lamb-workspace" class:agent-open={$sidebarOpen && !!$user.token} style:--aac-width={$sidebarWidth + "px"} inert={$sidebarOpen && $sidebarMobile && !!$user.token}>
+<svelte:window bind:innerWidth />
+
+<div class="min-h-screen bg-canvas text-ink flex flex-col">
+	<div class="lamb-workspace" class:has-sidebar={$user.isLoggedIn && !navCompact} class:agent-open={$sidebarOpen && !!$user.token} style:--aac-width={$sidebarWidth + "px"} inert={$sidebarOpen && $sidebarMobile && !!$user.token}>
+	<Nav compact={navCompact} />
 	{#if acting && sessionReady && $user.token}<TakeoverBar />{/if}
-	<Nav />
 	{#if sessionReady && $user.token}<ActivityReturnBar />{/if}
 	{#if !acting && sessionReady && $user.token}<TakeoverNotices />{/if}
 
 
-	<main oninputcapture={markWorkspaceDirty} onchangecapture={markWorkspaceDirty} class="w-full mx-auto py-6 sm:px-6 lg:px-8 flex-grow" class:aac-workspace={$sidebarOpen && !!$user.token}>
+	<main oninputcapture={markWorkspaceDirty} onchangecapture={markWorkspaceDirty} class="w-full mx-auto py-6 px-4 sm:px-6 lg:px-8 flex-grow" class:aac-workspace={$sidebarOpen && !!$user.token}>
 		{#if sessionError}
-			<div class="max-w-md mx-auto mt-12 bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-				<h2 class="text-lg font-semibold text-red-800">Unable to start session</h2>
-				<p class="text-sm text-red-600 mt-2">{sessionError}</p>
-				<a href="{base}/" class="mt-4 inline-block text-sm font-medium text-blue-600 hover:underline">
+			<div class="max-w-md mx-auto mt-12 bg-danger-soft border border-danger/30 rounded-lg p-6 text-center">
+				<h2 class="text-lg font-semibold text-danger">Unable to start session</h2>
+				<p class="text-sm text-danger mt-2">{sessionError}</p>
+				<a href="{base}/" class="mt-4 inline-block text-sm font-medium text-accent hover:underline">
 					Return to login
 				</a>
 			</div>
@@ -133,13 +139,15 @@
 		{/if}
 	</main>
 
-	<Footer />
+	<!-- Signed in, the sidebar carries the version and the project link -->
+	{#if !$user.isLoggedIn}<Footer />{/if}
 	</div>
 	{#if sessionReady && $user.token}<AacSidebar hideFloatingLauncher={$page.url.pathname === `${base}/moodle` && ($page.url.searchParams.get('tab') === 'charts' || !!$page.url.searchParams.get('chart'))} />{/if}
 </div>
 
 <style>
 .lamb-workspace { min-height: 100vh; display: flex; flex-direction: column; min-width: 0; width: 100%; }
+.lamb-workspace.has-sidebar { padding-left: 15rem; }
 .lamb-workspace main { min-width: 0; overflow-x: auto; }
 @media (min-width: 920px) { .lamb-workspace.agent-open { width: calc(100% - var(--aac-width)); } }
 </style>

@@ -11,6 +11,8 @@
     import { browser } from '$app/environment'; // Import browser
     import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
     import NotificationModal from '$lib/components/modals/NotificationModal.svelte';
+    import { base } from '$app/paths';
+    import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Icon, PageHeader, Spinner, inputClass, tableClass } from '$lib/ui';
     
     /** 
      * @typedef {import('$lib/services/knowledgeBaseService').IngestionPlugin} IngestionPlugin
@@ -39,6 +41,7 @@
      * @property {number} [file_size]
      * @property {string} [file_url]
      * @property {string} filename
+     * @property {string} [original_filename]
      * @property {string} [ingestion_timestamp]
      * @property {string} [source]
      */
@@ -203,14 +206,14 @@
         })
     );
 
-    let displayedParamKeys = $derived.by(() => {
-        if (advancedMode) return visibleParamKeys;
-        return visibleParamKeys.filter(paramName => {
-            const paramDef = selectedPlugin?.parameters?.[paramName];
-            if (!paramDef) return false;
-            return paramDef.default === undefined || paramDef.default === null;
-        });
-    });
+    /** @param {string} paramName */
+    function paramHasDefault(paramName) {
+        const paramDef = selectedPlugin?.parameters?.[paramName];
+        return !!paramDef && paramDef.default !== undefined && paramDef.default !== null;
+    }
+    // Parameters the teacher has to fill in, and the ones that already have a default ("Advanced")
+    let basicParamKeys = $derived(visibleParamKeys.filter((paramName) => !paramHasDefault(paramName)));
+    let advancedParamKeys = $derived(visibleParamKeys.filter((paramName) => paramHasDefault(paramName)));
 
     /** @type {File | null} */
     let selectedFile = $state(null);
@@ -476,28 +479,32 @@
     }
     
     /**
-     * Get status badge color classes based on job status
+     * Badge tone for a job status
      * @param {'pending' | 'processing' | 'completed' | 'failed' | 'cancelled' | 'deleted' | string} status
-     * @returns {{ bg: string, text: string, ring: string }}
+     * @returns {'success' | 'warn' | 'danger' | 'neutral'}
      */
-    function getStatusColors(status) {
+    function statusTone(status) {
         switch (status) {
             case 'completed':
-                return { bg: 'bg-emerald-100', text: 'text-emerald-800', ring: 'ring-emerald-600/20' };
+                return 'success';
             case 'processing':
-                return { bg: 'bg-blue-100', text: 'text-blue-800', ring: 'ring-blue-600/20' };
             case 'pending':
-                return { bg: 'bg-amber-100', text: 'text-amber-800', ring: 'ring-amber-600/20' };
+                return 'warn';
             case 'failed':
-                return { bg: 'bg-red-100', text: 'text-red-800', ring: 'ring-red-600/20' };
-            case 'cancelled':
-                return { bg: 'bg-gray-100', text: 'text-gray-800', ring: 'ring-gray-600/20' };
-            case 'deleted':
-                return { bg: 'bg-slate-100', text: 'text-slate-600', ring: 'ring-slate-600/20' };
+                return 'danger';
             default:
-                return { bg: 'bg-gray-100', text: 'text-gray-600', ring: 'ring-gray-600/20' };
+                return 'neutral';
         }
     }
+
+    // The views of this page. "Ingest Content" only for people who can modify the knowledge base.
+    let detailTabs = $derived(
+        /** @type {{ id: 'files' | 'ingest' | 'query', label: string }[]} */ ([
+            { id: 'files', label: $_('knowledgeBases.detail.filesTab', { default: 'Files' }) },
+            ...(kb?.can_modify === true ? [{ id: 'ingest', label: $_('knowledgeBases.detail.ingestTab', { default: 'Ingest Content' }) }] : []),
+            { id: 'query', label: $_('knowledgeBases.detail.tabs.query', { default: 'Query' }) }
+        ])
+    );
     
     /**
      * Open job detail modal
@@ -1084,1116 +1091,701 @@
 <span hidden data-aac-resource="kb" data-aac-id={kbId} data-aac-tab={activeTab}></span>
 {/if}
 
+{#snippet fact(/** @type {string} */ label, /** @type {any} */ value)}
+    <div class="min-w-0">
+        <dt class="text-xs text-muted">{label}</dt>
+        <dd class="mt-0.5 text-sm break-words text-ink">{value}</dd>
+    </div>
+{/snippet}
 
-<div class="bg-white shadow overflow-hidden sm:rounded-lg">
-    <!-- Loading state -->
-    {#if loading}
-        <div class="p-6 text-center">
-            <div class="animate-pulse text-gray-500">
-                {$_('knowledgeBases.detail.loading', { default: 'Loading knowledge base details...' })}
+{#snippet statusBadge(/** @type {IngestionJob} */ job)}
+    <Badge tone={statusTone(job.status)} dot={job.status !== 'processing'} class="capitalize">
+        {#if job.status === 'processing'}<Spinner size={11} />{/if}{job.status}
+    </Badge>
+{/snippet}
+
+{#snippet paramField(/** @type {string} */ paramName)}
+    {@const paramDef = /** @type {IngestionParameterDetail} */ (selectedPlugin?.parameters?.[paramName])}
+    {@const inputId = `param-${paramName}-inline`}
+    <!-- A parameter that only shows for some value of another one is indented under it -->
+    <div class="flex flex-col gap-1.5 {paramDef.visible_when ? 'border-l-2 border-line pl-4' : ''}">
+        <label for={inputId} class="text-sm font-semibold text-ink">
+            {paramName}
+            {paramDef.required ? ' *' : ''}
+            {#if paramDef.description}
+                <span class="font-normal text-muted">({paramDef.description})</span>
+            {/if}
+            {#if hasVisibleWhenDependents(paramName)}
+                <Badge class="ml-1 align-middle">{$_('knowledgeBases.fileUpload.controlsOptions', { default: 'controls options' })}</Badge>
+            {/if}
+        </label>
+
+        {#if paramDef.enum && Array.isArray(paramDef.enum)}
+            <select id={inputId} class={inputClass} value={pluginParams[paramName]} onchange={(e) => updateParamValue(paramName, e)}>
+                {#each paramDef.enum as enumValue}
+                    <option value={enumValue} selected={pluginParams[paramName] === enumValue}>
+                        {getEnumLabel(paramDef, enumValue)}
+                    </option>
+                {/each}
+            </select>
+        {:else if paramDef.type === 'boolean'}
+            <div class="flex items-center gap-2">
+                <input
+                    id={inputId}
+                    type="checkbox"
+                    class="rounded border-line text-accent focus:ring-accent"
+                    checked={pluginParams[paramName] === true}
+                    onchange={(e) => updateParamValue(paramName, e)}
+                />
+                <label for={inputId} class="text-sm text-muted">
+                    {paramDef.default ? 'Enabled' : 'Disabled'} by default
+                </label>
             </div>
-        </div>
-    
-    <!-- Error state -->
-    {:else if error && !kb}
-        <div class="p-6 text-center">
-            <div class="text-red-500">
-                {#if serverOffline}
-                    <div>
-                        <p class="font-bold mb-2">
-                            {$_('knowledgeBases.detail.serverOffline', { default: 'Knowledge Base Server Offline' })}
-                        </p>
-                        <p>
-                            {$_('knowledgeBases.detail.tryAgainLater', { default: 'Please try again later or contact an administrator.' })}
-                        </p>
-                    </div>
-                {:else}
-                    {error}
-                {/if}
-            </div>
-            <button
-                onclick={() => loadKnowledgeBase(kbId)}
-                class="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#2271b3] hover:bg-[#195a91] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3]"
-                style="background-color: #2271b3;"
-            >
-                {$_('knowledgeBases.detail.retry', { default: 'Retry' })}
-            </button>
-        </div>
-    
-    <!-- Success state with KB details -->
-    {:else if kb}
-        <div>
-            <!-- Header section -->
-            <div class="px-4 py-5 sm:px-6 border-b border-gray-200">
-                <h3 class="text-lg leading-6 font-medium text-gray-900">
-                    {kb.name}
-                </h3>
-                <p class="mt-1 max-w-2xl text-sm text-gray-500">
-                    {kb.description || $_('knowledgeBases.detail.noDescription', { default: 'No description provided.' })}
+        {:else if paramDef.type === 'integer' || paramDef.type === 'number'}
+            <input
+                id={inputId}
+                type="number"
+                class="{inputClass} tabular-nums sm:max-w-48"
+                value={pluginParams[paramName]}
+                placeholder={paramDef.default !== undefined && paramDef.default !== null ? paramDef.default.toString() : ''}
+                min={paramDef.min}
+                max={paramDef.max}
+                onchange={(e) => updateParamValue(paramName, e)}
+            />
+            {#if paramDef.min !== undefined || paramDef.max !== undefined}
+                <p class="text-xs text-muted tabular-nums">
+                    {#if paramDef.min !== undefined && paramDef.max !== undefined}
+                        Range: {paramDef.min} - {paramDef.max}
+                    {:else if paramDef.min !== undefined}
+                        Minimum: {paramDef.min}
+                    {:else}
+                        Maximum: {paramDef.max}
+                    {/if}
                 </p>
-            </div>
-            
-            <!-- Knowledge base metadata section -->
-            <div class="border-b border-gray-200">
-                <dl>
-                    <div class="bg-gray-50 px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-500">
-                            {$_('knowledgeBases.detail.idLabel', { default: 'ID' })}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                            {kb.id}
-                        </dd>
-                    </div>
-                    
-                    {#if kb.owner}
-                    <div class="bg-white px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-500">
-                            {$_('knowledgeBases.detail.ownerLabel', { default: 'Owner' })}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                            {kb.owner}
-                        </dd>
-                    </div>
-                    {/if}
-                    
-                    {#if kb.created_at}
-                    <div class="bg-gray-50 px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-500">
-                            {$_('knowledgeBases.detail.createdLabel', { default: 'Created' })}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                            {new Date(kb.created_at * 1000).toLocaleString()}
-                        </dd>
-                    </div>
-                    {/if}
-                    
-                    {#if kb.metadata?.access_control}
-                    <div class="bg-white px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-500">
-                            {$_('knowledgeBases.detail.accessLabel', { default: 'Access Control' })}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {kb.metadata.access_control === 'private' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}">
-                                {kb.metadata.access_control}
-                            </span>
-                        </dd>
-                    </div>
-                    {/if}
-                </dl>
-            </div>
-            
-            <!-- Files / Ingestion Section with Tabs -->
-            <div class="border-t border-gray-200">
-                <!-- Tab List -->
-                <div class="border-b border-gray-200">
-                    <nav class="-mb-px flex space-x-8 px-4 sm:px-6" aria-label="Tabs">
-                        <!-- Files Tab -->
-                        <button 
-                            type="button"
-                            onclick={() => selectTab('files')}
-                            class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm {activeTab === 'files' ? 'border-[#2271b3] text-[#2271b3]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}"
-                            style="{activeTab === 'files' ? 'border-color: #2271b3; color: #2271b3;' : ''}"
-                            aria-current={activeTab === 'files' ? 'page' : undefined}
-                        >
-                            {$_('knowledgeBases.detail.filesTab', { default: 'Files' })}
-                        </button>
-                        
-                        <!-- Ingest Content Tab -->
-                        {#if kb.can_modify === true}
-                        <button 
-                            type="button"
-                            onclick={() => selectTab('ingest')}
-                            class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm {activeTab === 'ingest' ? 'border-[#2271b3] text-[#2271b3]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}"
-                            style="{activeTab === 'ingest' ? 'border-color: #2271b3; color: #2271b3;' : ''}"
-                             aria-current={activeTab === 'ingest' ? 'page' : undefined}
-                       >
-                            {$_('knowledgeBases.detail.ingestTab', { default: 'Ingest Content' })}
-                        </button>
-                        {/if}
+            {/if}
+        {:else if paramDef.type === 'array'}
+            <textarea
+                id={inputId}
+                rows="3"
+                class={inputClass}
+                value={Array.isArray(pluginParams[paramName]) ? pluginParams[paramName].join('\n') : pluginParams[paramName] || ''}
+                placeholder={paramDef.description || 'Enter values, one per line'}
+                onchange={(e) => updateParamValue(paramName, e)}
+            ></textarea>
+            <p class="text-xs text-muted">Enter values separated by new lines.</p>
+        {:else if paramDef.type === 'long-string'}
+            <textarea
+                id={inputId}
+                rows="4"
+                class={inputClass}
+                value={pluginParams[paramName] || ''}
+                placeholder={paramDef.default !== undefined && paramDef.default !== null ? paramDef.default.toString() : (paramDef.description || '')}
+                onchange={(e) => updateParamValue(paramName, e)}
+            ></textarea>
+        {:else}
+            <input
+                id={inputId}
+                type="text"
+                class={inputClass}
+                value={pluginParams[paramName]}
+                placeholder={paramDef.default !== undefined && paramDef.default !== null ? paramDef.default.toString() : ''}
+                onchange={(e) => updateParamValue(paramName, e)}
+            />
+        {/if}
 
-                        <!-- Query Tab -->
-                        <button
-                            onclick={() => selectTab('query')}
-                            class="{activeTab === 'query' ? 'border-brand text-brand' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
-                            style={activeTab === 'query' ? 'border-color: #2271b3; color: #2271b3;' : ''}
-                            aria-current={activeTab === 'query' ? 'page' : undefined}
-                        >
-                            {$_('knowledgeBases.detail.tabs.query', { default: 'Query' })}
-                        </button>
-                    </nav>
+        {#if paramDef.help_text}
+            <p class="text-xs text-muted">{paramDef.help_text}</p>
+        {/if}
+    </div>
+{/snippet}
+
+<div class="flex flex-col gap-5">
+    <PageHeader
+        title={kb?.name || $_('knowledgeBases.detailTitle', { default: 'Knowledge Base Details' })}
+        description={kb
+            ? kb.description || $_('knowledgeBases.detail.noDescription', { default: 'No description provided.' })
+            : $_('knowledgeBases.detailDescription', { default: 'View details and manage files for this knowledge base.' })}
+        crumbs={[{ label: $_('knowledgeBases.pageTitle', { default: 'Knowledge Bases' }), href: `${base}/knowledgebases` }]}
+    >
+        {#snippet meta()}
+            {#if kb}
+                {#if kb.metadata?.access_control}
+                    <Badge tone={kb.metadata.access_control === 'private' ? 'neutral' : 'success'} class="capitalize">{kb.metadata.access_control}</Badge>
+                {/if}
+                {#if kb.can_modify !== true}
+                    <Badge>{$_('knowledgeBases.list.readOnly', { default: 'Read-Only' })}</Badge>
+                {/if}
+            {/if}
+        {/snippet}
+    </PageHeader>
+
+    {#if loading}
+        <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status">
+            <Spinner />{$_('knowledgeBases.detail.loading', { default: 'Loading knowledge base details...' })}
+        </p>
+    {:else if error && !kb}
+        <Alert tone="danger" title={serverOffline ? $_('knowledgeBases.detail.serverOffline', { default: 'Knowledge Base Server Offline' }) : ''}>
+            {#if serverOffline}
+                {$_('knowledgeBases.detail.tryAgainLater', { default: 'Please try again later or contact an administrator.' })}
+            {:else}
+                {error}
+            {/if}
+            {#snippet actions()}
+                <Button size="sm" onclick={() => loadKnowledgeBase(kbId)}>{$_('knowledgeBases.detail.retry', { default: 'Retry' })}</Button>
+            {/snippet}
+        </Alert>
+    {:else if kb}
+        {#if error}
+            <Alert tone="danger">{error}</Alert>
+        {/if}
+
+        <!-- The section heading end-to-end tests and screen readers land on; the visible title is the knowledge base's name. -->
+        <h2 class="sr-only">{$_('knowledgeBases.detailTitle', { default: 'Knowledge Base Details' })}</h2>
+
+        <!--
+            Looks like the kit's Tabs, but built from plain buttons with aria-pressed: end-to-end tests
+            find these switches with getByRole('button', { name: 'Files' | 'Ingest Content' | 'Query' }).
+        -->
+        <div role="group" aria-label={kb.name} class="flex gap-5 overflow-x-auto border-b border-line">
+            {#each detailTabs as tab (tab.id)}
+                <button
+                    type="button"
+                    aria-pressed={activeTab === tab.id}
+                    onclick={() => selectTab(tab.id)}
+                    class="-mb-px cursor-pointer border-b-2 py-2 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-accent
+                    {activeTab === tab.id ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}"
+                >
+                    {tab.label}
+                </button>
+            {/each}
+        </div>
+
+        {#if activeTab === 'files'}
+            <section class="overflow-hidden rounded-xl border border-line bg-surface">
+                <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-2">
+                    <p class="text-sm text-muted" role="status">
+                        {#if loadingJobs}
+                            <span class="inline-flex items-center gap-2"><Spinner size={14} />{$_('knowledgeBases.detail.loadingStatus', { default: 'Loading status...' })}</span>
+                        {:else if jobsError}
+                            <span class="inline-flex items-center gap-1.5 text-warn"><Icon name="warning" size={15} />{jobsError}</span>
+                        {:else}
+                            <span class="font-semibold text-ink tabular-nums">{kb.files?.length || 0}</span>
+                            {$_('knowledgeBases.detail.filesCount', { default: 'files' })}
+                        {/if}
+                    </p>
+                    <Button size="sm" onclick={refreshFileStatus} disabled={loadingJobs}>
+                        <Icon name="refresh" size={14} class={loadingJobs ? 'animate-spin' : ''} />{$_('knowledgeBases.detail.refreshStatus', { default: 'Refresh Status' })}
+                    </Button>
                 </div>
 
-                <!-- Tab Panels -->
-                <div class="px-4 py-5 sm:px-6">
-                    <!-- Files Panel -->
-                    {#if activeTab === 'files'}
-                        <div>
-                            <!-- Refresh button -->
-                            <div class="mb-4 flex items-center justify-between">
-                                <div class="text-sm text-gray-500">
-                                    {#if loadingJobs}
-                                        <span class="inline-flex items-center">
-                                            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-[#2271b3]" fill="none" viewBox="0 0 24 24">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                            </svg>
-                                            Loading status...
-                                        </span>
-                                    {:else if jobsError}
-                                        <span class="text-amber-600">⚠ {jobsError}</span>
-                                    {/if}
-                                </div>
-                                <button
-                                    type="button"
-                                    onclick={refreshFileStatus}
-                                    disabled={loadingJobs}
-                                    class="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    <svg class="h-4 w-4 mr-1.5 {loadingJobs ? 'animate-spin' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                    </svg>
-                                    {$_('knowledgeBases.detail.refreshStatus', { default: 'Refresh Status' })}
-                                </button>
-                            </div>
-                            
-                             {#if kb.files && kb.files.length > 0}
-                                <div class="overflow-x-auto">
-                                    <table class="min-w-full divide-y divide-gray-200">
-                                        <thead class="bg-gray-50">
-                                            <tr>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider max-w-[20rem]">
-                                                    {$_('knowledgeBases.detail.fileNameColumn', { default: 'File Name' })}
-                                                </th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                    {$_('knowledgeBases.detail.fileSizeColumn', { default: 'Size' })}
-                                                </th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                    {$_('knowledgeBases.detail.fileTypeColumn', { default: 'Type' })}
-                                                </th>
-                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                    {$_('knowledgeBases.detail.fileStatusColumn', { default: 'Status' })}
-                                                </th>
-                                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                    {$_('knowledgeBases.detail.fileActionsColumn', { default: 'Actions' })}
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="bg-white divide-y divide-gray-200">
-                                            {#each kb.files as file (file.id)}
-                                                {@const job = getJobForFile(file.filename, file.id)}
-                                                {@const moodleOrigin = moodleSource(job)}
-                                                {@const statusColors = job ? getStatusColors(job.status) : getStatusColors('unknown')}
-                                                <tr>
-                                                    <td class="px-6 py-4 max-w-[20rem]">
-                                                        <div class="flex items-center">
-                                                            <div class="text-sm font-medium text-gray-900 truncate" title={file.filename}>
-                                                                {#if file.file_url}
-                                                                    <a 
-                                                                        href={knowledgeBaseFileUrl(file.file_url)}
-                                                                        target="_blank" 
-                                                                        rel="noopener noreferrer"
-                                                                        class="text-[#2271b3] hover:text-[#195a91] hover:underline truncate block"
-                                                                        style="color: #2271b3;"
-                                                                        title={file.filename}
-                                                                    >
-                                                                        {file.filename}
-                                                                    </a>
-                                                                {:else}
-                                                                    <span class="truncate block">{file.filename}</span>
-                                                                {/if}
-                                                                {#if moodleOrigin}
-                                                                    <a class="block text-xs text-blue-700 underline" href={moodleOrigin.source_url} target="_blank" rel="noopener noreferrer" title={moodleOrigin.title}>Moodle: {moodleOrigin.title}</a>
-                                                                {/if}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td class="px-6 py-4 whitespace-nowrap">
-                                                        <div class="text-sm text-gray-900">
-                                                            {file.size ? formatFileSize(file.size) : 'N/A'}
-                                                        </div>
-                                                    </td>
-                                                    <td class="px-6 py-4 whitespace-nowrap">
-                                                        <div class="text-sm text-gray-900">
-                                                            {file.content_type || 'Unknown'}
-                                                        </div>
-                                                    </td>
-                                                    <td class="px-6 py-4 whitespace-nowrap">
-                                                        {#if job}
-                                                            <button
-                                                                type="button"
-                                                                onclick={() => openJobModal(job)}
-                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ring-1 ring-inset cursor-pointer hover:opacity-80 transition-opacity {statusColors.bg} {statusColors.text} {statusColors.ring}"
-                                                                title="Click for details"
-                                                            >
-                                                                {#if job.status === 'processing'}
-                                                                    <svg class="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
-                                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                                    </svg>
-                                                                {:else if job.status === 'completed'}
-                                                                    <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-                                                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                                                    </svg>
-                                                                {:else if job.status === 'failed'}
-                                                                    <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-                                                                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-                                                                    </svg>
-                                                                {:else if job.status === 'pending'}
-                                                                    <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-                                                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
-                                                                    </svg>
-                                                                {/if}
-                                                                {job.status}
-                                                            </button>
-                                                        {:else if loadingJobs}
-                                                            <span class="text-xs text-gray-400 italic">Loading...</span>
-                                                        {:else}
-                                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-500 ring-1 ring-inset ring-gray-500/10">
-                                                                Unknown
-                                                            </span>
-                                                        {/if}
-                                                    </td>
-                                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                                        {#if kb.can_modify === true}
-                                                        <button 
-                                                            onclick={() => handleDeleteFile(file.id, file.filename)}
-                                                            class="text-red-600 hover:text-red-900"
-                                                        >
-                                                            {$_('knowledgeBases.detail.fileDeleteButton', { default: 'Delete' })}
-                                                        </button>
-                                                        {/if}
-                                                    </td>
-                                                </tr>
-                                            {/each}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            {:else}
-                                <div class="text-center text-gray-500 py-4">
-                                    {$_('knowledgeBases.detail.noFiles', { default: 'No files have been uploaded to this knowledge base.' })}
-                                </div>
-                            {/if}
-                        </div>
-                    {/if}
+                {#if kb.files && kb.files.length > 0}
+                    <div class="overflow-x-auto">
+                        <table class={tableClass.table}>
+                            <thead>
+                                <tr class="border-t border-line">
+                                    <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileNameColumn', { default: 'File Name' })}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileSizeColumn', { default: 'Size' })}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileTypeColumn', { default: 'Type' })}</th>
+                                    <th scope="col" class={tableClass.th}>{$_('knowledgeBases.detail.fileStatusColumn', { default: 'Status' })}</th>
+                                    <th scope="col" class="{tableClass.th} text-right">{$_('knowledgeBases.detail.fileActionsColumn', { default: 'Actions' })}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {#each kb.files as file (file.id)}
+                                    {@const job = getJobForFile(file.filename, file.id)}
+                                    {@const moodleOrigin = moodleSource(job)}
+                                    <tr class={tableClass.tr}>
+                                        <td class="{tableClass.td} max-w-[20rem]">
+                                            {#if file.file_url}
+                                                <a
+                                                    href={knowledgeBaseFileUrl(file.file_url)}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="block truncate font-semibold text-accent hover:underline"
+                                                    title={file.filename}
+                                                >
+                                                    {file.filename}
+                                                </a>
+                                            {:else}
+                                                <span class="block truncate font-semibold" title={file.filename}>{file.filename}</span>
+                                            {/if}
+                                            {#if moodleOrigin}
+                                                <a class="block truncate text-xs text-muted underline hover:text-ink" href={moodleOrigin.source_url} target="_blank" rel="noopener noreferrer" title={moodleOrigin.title}>Moodle: {moodleOrigin.title}</a>
+                                            {/if}
+                                        </td>
+                                        <td class="{tableClass.td} whitespace-nowrap text-muted tabular-nums">{file.size ? formatFileSize(file.size) : 'N/A'}</td>
+                                        <td class="{tableClass.td} max-w-40 truncate text-muted" title={file.content_type || ''}>{file.content_type || 'Unknown'}</td>
+                                        <td class="{tableClass.td} whitespace-nowrap">
+                                            {#if job}
+                                                <button
+                                                    type="button"
+                                                    onclick={() => openJobModal(job)}
+                                                    class="cursor-pointer rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                                    title={$_('knowledgeBases.detail.statusDetailsHint', { default: 'Click for details' })}
+                                                >
+                                                    {@render statusBadge(job)}
+                                                </button>
+                                            {:else if loadingJobs}
+                                                <span class="text-xs text-muted">{$_('knowledgeBases.detail.loadingShort', { default: 'Loading...' })}</span>
+                                            {:else}
+                                                <Badge>{$_('knowledgeBases.detail.statusUnknown', { default: 'Unknown' })}</Badge>
+                                            {/if}
+                                        </td>
+                                        <td class="{tableClass.td} whitespace-nowrap text-right">
+                                            {#if kb.can_modify === true}
+                                                <Button variant="ghost" size="sm" onclick={() => handleDeleteFile(file.id, file.filename)}>
+                                                    {$_('knowledgeBases.detail.fileDeleteButton', { default: 'Delete' })}
+                                                </Button>
+                                            {/if}
+                                        </td>
+                                    </tr>
+                                {/each}
+                            </tbody>
+                        </table>
+                    </div>
+                {:else}
+                    <div class="border-t border-line">
+                        <EmptyState title={$_('knowledgeBases.detail.noFiles', { default: 'No files have been uploaded to this knowledge base.' })} />
+                    </div>
+                {/if}
+            </section>
+        {/if}
 
-                    <!-- Ingest Content Panel -->
-                    {#if activeTab === 'ingest'}
-                        {#key selectedPlugin?.kind}
-                        <div class="bg-gray-50 -mx-4 -my-5 sm:-mx-6 px-4 py-5 sm:px-6">
-                            <h4 class="text-md font-medium text-gray-700 mb-4">
+        {#if activeTab === 'ingest'}
+            {#key selectedPlugin?.kind}
+                {#if loadingPlugins}
+                    <p class="flex items-center justify-center gap-2 py-6 text-sm text-muted" role="status">
+                        <Spinner />{$_('knowledgeBases.fileUpload.loadingPlugins', { default: 'Loading ingestion plugins...' })}
+                    </p>
+                {:else if pluginsError}
+                    <Alert tone="danger">
+                        {pluginsError}
+                        {#snippet actions()}
+                            <Button size="sm" onclick={fetchPlugins}>{$_('knowledgeBases.detail.retry', { default: 'Retry' })}</Button>
+                        {/snippet}
+                    </Alert>
+                {:else if plugins.length === 0}
+                    <div class="rounded-xl border border-line bg-surface">
+                        <EmptyState title={$_('knowledgeBases.fileUpload.noPlugins', { default: 'No ingestion plugins are available.' })} />
+                    </div>
+                {:else}
+                    <form
+                        bind:this={ingestionForm}
+                        onsubmit={(e) => { e.preventDefault(); handleSubmitIngestion(); }}
+                        class="w-full max-w-3xl overflow-hidden rounded-xl border border-line bg-surface"
+                    >
+                        <div class="flex flex-col gap-4 px-5 py-4">
+                            <h2 class="text-sm font-bold text-ink">
                                 {selectedPlugin?.kind === 'file-ingest'
                                     ? $_('knowledgeBases.fileUpload.sectionTitle', { default: 'Upload and Ingest New File' })
                                     : $_('knowledgeBases.fileUpload.sectionTitleBase', { default: 'Configure and Run Ingestion' })}
-                            </h4>
-                            
-                            {#if loadingPlugins}
-                                <!-- ... plugin loading indicator ... -->
-                            {:else if pluginsError}
-                                <!-- ... plugin error display ... -->
-                            {:else if plugins.length === 0}
-                                <!-- ... no plugins message ... -->
-                            {:else}
-                                <!-- Ingestion Form -->
-                                <form bind:this={ingestionForm} onsubmit={(e) => { e.preventDefault(); handleSubmitIngestion(); }} class="space-y-6">
-                                    <!-- File selection (required for file-ingest, optional for other plugins that support file input) -->
-                                    {#if pluginCanUseFileUpload(selectedPlugin)}
-                                        <div>
-                                            <label for="file-upload-input-inline" class="block text-sm font-medium text-gray-700">
-                                                {selectedPlugin?.kind === 'file-ingest'
-                                                    ? $_('knowledgeBases.fileUpload.fileLabel', { default: 'Select File' })
-                                                    : $_('knowledgeBases.fileUpload.optionalFileLabel', { default: 'Optional File Input' })}
-                                            </label>
-                                            <div class="mt-1 flex items-center">
-                                                <input
-                                                    id="file-upload-input-inline"
-                                                    type="file"
-                                                    class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-[#2271b3] file:text-white hover:file:bg-[#195a91]"
-                                                    style="file:background-color: #2271b3;"
-                                                    onchange={handleFileSelect}
-                                                    required={selectedPlugin?.kind === 'file-ingest'}
-                                                    accept={getAcceptedFileTypes(selectedPlugin)}
-                                                />
-                                            </div>
-                                            {#if selectedPlugin?.kind !== 'file-ingest'}
-                                                <p class="mt-2 text-xs text-gray-500">
-                                                    Optional: If a file is selected, ingestion runs through the file-upload path. Leave empty to run direct ingestion.
-                                                </p>
-                                            {/if}
-                                            {#if selectedFile}
-                                                <p class="mt-2 text-sm text-gray-500">
-                                                    {selectedFile.name} ({formatFileSize(selectedFile.size)})
-                                                </p>
-                                            {/if}
-                                        </div>
-                                    {/if}
-                                    
-                                    <!-- Plugin selection -->
-                                    <div>
-                                        <label for="plugin-select-inline" class="block text-sm font-medium text-gray-700">
-                                            {$_('knowledgeBases.fileUpload.pluginLabel', { default: 'Ingestion Plugin' })}
-                                        </label>
-                                        <div class="mt-1">
-                                            <select
-                                                id="plugin-select-inline"
-                                                class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm rounded-md"
-                                                onchange={(/** @type {Event} */ e) => {
-                                                    const select = /** @type {HTMLSelectElement} */ (e.target);
-                                                    if (select && select.value) {
-                                                        selectPlugin(parseInt(select.value));
-                                                    }
-                                                }}
-                                            >
-                                                {#each plugins as plugin, i}
-                                                    <option value={i} selected={i === selectedPluginIndex}>
-                                                        {plugin.name} - {plugin.description}
-                                                    </option>
-                                                {/each}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    
-                                    <!-- Plugin warnings (parameters starting with _) -->
-                                    {#if selectedPlugin?.parameters}
-                                        {#each Object.entries(selectedPlugin.parameters).filter(([name]) => name.startsWith('_')) as [paramName, paramDef] (paramName)}
-                                            <div class="p-4 bg-amber-50 border border-amber-200 rounded-md">
-                                                <div class="flex items-start">
-                                                    <svg class="h-5 w-5 text-amber-400 mr-3 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-                                                    </svg>
-                                                    <div>
-                                                        <h4 class="text-sm font-medium text-amber-800">
-                                                            {paramName.replace(/^_/, '').replace(/_/g, ' ')}
-                                                        </h4>
-                                                        <p class="mt-1 text-sm text-amber-700">
-                                                            {paramDef.description || paramDef.default || ''}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        {/each}
-                                    {/if}
-                                    
-                                    <!-- Plugin parameters (excluding underscore-prefixed info params) -->
-                                    {#if selectedPlugin && selectedPlugin.parameters && visibleParamKeys.length > 0}
-                                        <div class="space-y-4 border-t border-gray-200 pt-4">
-                                            <div class="flex items-center justify-between">
-                                                <h5 class="font-medium text-gray-700">
-                                                    {$_('knowledgeBases.fileUpload.parametersLabel', { default: 'Plugin Parameters' })}
-                                                </h5>
-                                                {#if hasAdvancedParams}
-                                                    <button
-                                                        type="button"
-                                                        class="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 transition-colors"
-                                                        onclick={() => { advancedMode = !advancedMode; }}
-                                                    >
-                                                        <span class="text-xs font-medium">
-                                                            {$_('knowledgeBases.fileUpload.advancedMode', { default: 'Advanced' })}
-                                                        </span>
-                                                        <span
-                                                            class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out {advancedMode ? 'bg-[#2271b3]' : 'bg-gray-300'}"
-                                                            role="switch"
-                                                            aria-checked={advancedMode}
-                                                        >
-                                                            <span
-                                                                class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {advancedMode ? 'translate-x-4' : 'translate-x-0'}"
-                                                            ></span>
-                                                        </span>
-                                                    </button>
-                                                {/if}
-                                            </div>
-                                            
-                                            {#each displayedParamKeys as paramName (paramName)}
-                                                {@const paramDef = selectedPlugin.parameters[paramName]}
-                                                    <!-- Parameter container with conditional indentation for dependent params -->
-                                                    <div class={paramDef.visible_when ? 'ml-6 pl-4 border-l-2 border-gray-200' : ''}>
-                                                        <!-- Parameter label with optional controller styling -->
-                                                        <label 
-                                                            for={`param-${paramName}-inline`} 
-                                                            class="block text-sm font-medium {hasVisibleWhenDependents(paramName) ? 'text-[#2271b3]' : 'text-gray-700'}"
-                                                        >
-                                                            {paramName}
-                                                            {paramDef.required ? ' *' : ''}
-                                                            {#if paramDef.description}
-                                                                <span class="text-xs text-gray-500 ml-1 font-normal">({paramDef.description})</span>
-                                                            {/if}
-                                                            {#if hasVisibleWhenDependents(paramName)}
-                                                                <span class="ml-2 text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-normal">
-                                                                    controls options
-                                                                </span>
-                                                            {/if}
-                                                        </label>
-                                                        
-                                                        <div class="mt-1">
-                                                            {#if paramDef.enum && Array.isArray(paramDef.enum)}
-                                                                <!-- Render as select dropdown if enum is present -->
-                                                                <select
-                                                                    id={`param-${paramName}-inline`}
-                                                                    class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm {hasVisibleWhenDependents(paramName) ? 'border-[#2271b3] border-2' : ''}"
-                                                                    value={pluginParams[paramName]}
-                                                                    onchange={(e) => updateParamValue(paramName, e)}
-                                                                >
-                                                                    {#each paramDef.enum as enumValue}
-                                                                        <option value={enumValue} selected={pluginParams[paramName] === enumValue}>
-                                                                            {getEnumLabel(paramDef, enumValue)}
-                                                                        </option>
-                                                                    {/each}
-                                                                </select>
-                                                            {:else if paramDef.type === 'boolean'}
-                                                                <!-- Render as checkbox -->
-                                                                <div class="flex items-center">
-                                                                    <input
-                                                                        id={`param-${paramName}-inline`}
-                                                                        type="checkbox"
-                                                                        class="h-4 w-4 text-[#2271b3] focus:ring-[#2271b3] border-gray-300 rounded"
-                                                                        checked={pluginParams[paramName] === true}
-                                                                        onchange={(e) => updateParamValue(paramName, e)}
-                                                                    />
-                                                                    <label for={`param-${paramName}-inline`} class="ml-2 block text-sm text-gray-900">
-                                                                        {paramDef.default ? 'Enabled' : 'Disabled'} by default
-                                                                    </label>
-                                                                </div>
-                                                            {:else if paramDef.type === 'integer' || paramDef.type === 'number'}
-                                                                <!-- Render as number input with min/max validation -->
-                                                                <input
-                                                                    id={`param-${paramName}-inline`}
-                                                                    type="number"
-                                                                    class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm"
-                                                                    value={pluginParams[paramName]}
-                                                                    placeholder={paramDef.default !== undefined && paramDef.default !== null ? paramDef.default.toString() : ''}
-                                                                    min={paramDef.min}
-                                                                    max={paramDef.max}
-                                                                    onchange={(e) => updateParamValue(paramName, e)}
-                                                                />
-                                                                {#if paramDef.min !== undefined || paramDef.max !== undefined}
-                                                                    <p class="mt-1 text-xs text-gray-500">
-                                                                        {#if paramDef.min !== undefined && paramDef.max !== undefined}
-                                                                            Range: {paramDef.min} - {paramDef.max}
-                                                                        {:else if paramDef.min !== undefined}
-                                                                            Minimum: {paramDef.min}
-                                                                        {:else}
-                                                                            Maximum: {paramDef.max}
-                                                                        {/if}
-                                                                    </p>
-                                                                {/if}
-                                                            {:else if paramDef.type === 'array'}
-                                                                <!-- Render as textarea for arrays (e.g., URLs) -->
-                                                                <textarea
-                                                                    id={`param-${paramName}-inline`}
-                                                                    rows="3"
-                                                                    class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm"
-                                                                    value={Array.isArray(pluginParams[paramName]) ? pluginParams[paramName].join('\n') : pluginParams[paramName] || ''}
-                                                                    placeholder={paramDef.description || 'Enter values, one per line'}
-                                                                    onchange={(e) => updateParamValue(paramName, e)} 
-                                                                ></textarea>
-                                                                <p class="mt-1 text-xs text-gray-500">Enter values separated by new lines.</p>
-                                                            {:else if paramDef.type === 'long-string'}
-                                                                <!-- Render as textarea for long strings -->
-                                                                <textarea
-                                                                    id={`param-${paramName}-inline`}
-                                                                    rows="4"
-                                                                    class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm"
-                                                                    value={pluginParams[paramName] || ''}
-                                                                    placeholder={paramDef.default !== undefined && paramDef.default !== null ? paramDef.default.toString() : (paramDef.description || '')}
-                                                                    onchange={(e) => updateParamValue(paramName, e)}
-                                                                ></textarea>
-                                                            {:else}
-                                                                <!-- Render as text input for other types (string, etc.) -->
-                                                                <input
-                                                                    id={`param-${paramName}-inline`}
-                                                                    type="text"
-                                                                    class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm"
-                                                                    value={pluginParams[paramName]}
-                                                                    placeholder={paramDef.default !== undefined && paramDef.default !== null ? paramDef.default.toString() : ''}
-                                                                    onchange={(e) => updateParamValue(paramName, e)}
-                                                                />
-                                                            {/if}
-                                                        </div>
-                                                        
-                                                        <!-- Help text display -->
-                                                        {#if paramDef.help_text}
-                                                            <p class="mt-1 text-xs text-gray-500 italic">{paramDef.help_text}</p>
-                                                        {/if}
-                                                    </div>
-                                            {/each}
-                                        </div>
-                                    {/if}
+                            </h2>
 
-                                    <!-- Submit Button and Feedback -->
-                                    <div class="pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
-                                        <!-- Inline feedback messages -->
-                                        {#if uploadSuccess}
-                                            <div class="flex-1 p-3 bg-green-50 border border-green-200 rounded-md">
-                                                <div class="text-sm text-green-700 flex items-center">
-                                                    <svg class="h-4 w-4 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                                                    </svg>
-                                                    {$_('knowledgeBases.fileUpload.success', { default: 'File uploaded and ingestion started successfully!' })}
-                                                </div>
-                                            </div>
-                                        {/if}
-                                        {#if uploadError}
-                                            <div class="flex-1 p-3 bg-red-50 border border-red-200 rounded-md">
-                                                <div class="text-sm text-red-700 flex items-center">
-                                                    <svg class="h-4 w-4 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
-                                                    </svg>
-                                                    {uploadError}
-                                                </div>
-                                            </div>
-                                        {/if}
-                                        <button
-                                            type="submit"
-                                            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#2271b3] hover:bg-[#195a91] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] disabled:opacity-50 flex-shrink-0"
-                                            style="background-color: #2271b3;"
-                                            disabled={(!selectedPlugin) || uploading || (selectedPlugin?.kind === 'file-ingest' && !selectedFile)}
-                                        >
-                                            {#if uploading}
-                                                {$_('knowledgeBases.fileUpload.uploadingButton', { default: 'Uploading...' })}
-                                            {:else if selectedPlugin?.kind === 'file-ingest'}
-                                                {$_('knowledgeBases.fileUpload.uploadButton', { default: 'Upload File' })}
-                                            {:else}
-                                                {$_('knowledgeBases.fileUpload.runButton', { default: 'Run Ingestion' })}
-                                            {/if}
-                                        </button>
-                                    </div>
-                                </form>
+                            <Field id="plugin-select-inline" label={$_('knowledgeBases.fileUpload.pluginLabel', { default: 'Ingestion Plugin' })}>
+                                <select
+                                    id="plugin-select-inline"
+                                    class={inputClass}
+                                    onchange={(/** @type {Event} */ e) => {
+                                        const select = /** @type {HTMLSelectElement} */ (e.target);
+                                        if (select && select.value) {
+                                            selectPlugin(parseInt(select.value));
+                                        }
+                                    }}
+                                >
+                                    {#each plugins as plugin, i}
+                                        <option value={i} selected={i === selectedPluginIndex}>
+                                            {plugin.name} - {plugin.description}
+                                        </option>
+                                    {/each}
+                                </select>
+                            </Field>
+
+                            <!-- Required for file-ingest plugins, optional for other plugins that accept a file -->
+                            {#if pluginCanUseFileUpload(selectedPlugin)}
+                                <Field
+                                    id="file-upload-input-inline"
+                                    label={selectedPlugin?.kind === 'file-ingest'
+                                        ? $_('knowledgeBases.fileUpload.fileLabel', { default: 'Select File' })
+                                        : $_('knowledgeBases.fileUpload.optionalFileLabel', { default: 'Optional File Input' })}
+                                    help={selectedPlugin?.kind !== 'file-ingest'
+                                        ? $_('knowledgeBases.fileUpload.optionalFileHelp', { default: 'Optional: If a file is selected, ingestion runs through the file-upload path. Leave empty to run direct ingestion.' })
+                                        : ''}
+                                >
+                                    <input
+                                        id="file-upload-input-inline"
+                                        type="file"
+                                        class="block w-full cursor-pointer text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ink hover:file:border-muted"
+                                        onchange={handleFileSelect}
+                                        required={selectedPlugin?.kind === 'file-ingest'}
+                                        accept={getAcceptedFileTypes(selectedPlugin)}
+                                    />
+                                    {#if selectedFile}
+                                        <p class="text-sm text-ink tabular-nums">{selectedFile.name} ({formatFileSize(selectedFile.size)})</p>
+                                    {/if}
+                                </Field>
+                            {/if}
+
+                            <!-- Plugin notices (parameters whose name starts with _) -->
+                            {#if selectedPlugin?.parameters}
+                                {#each Object.entries(selectedPlugin.parameters).filter(([name]) => name.startsWith('_')) as [paramName, paramDef] (paramName)}
+                                    <Alert tone="warn" title={paramName.replace(/^_/, '').replace(/_/g, ' ')}>
+                                        {paramDef.description || paramDef.default || ''}
+                                    </Alert>
+                                {/each}
                             {/if}
                         </div>
-                        {/key}
-                    {/if}
 
-                    <!-- Query Tab Content -->
-                    {#if activeTab === 'query'}
-                        <div class="space-y-4">
-                            <h3 class="text-lg font-medium leading-6 text-gray-900">
-                                {$_('knowledgeBases.detail.query.title', { default: 'Query Knowledge Base' })}
-                            </h3>
-                            
-                            <form data-aac-transient onsubmit={(e) => { e.preventDefault(); handleQuerySubmit(); }} class="space-y-4">
-                                <div>
-                                    <label for="query-text" class="block text-sm font-medium text-gray-700">
-                                        {$_('knowledgeBases.detail.query.inputLabel', { default: 'Enter your query:' })}
-                                    </label>
-                                    <textarea 
-                                        id="query-text" 
-                                        rows="3" 
-                                        class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-[#2271b3] focus:border-[#2271b3] sm:text-sm"
-                                        bind:value={queryText}
-                                        required
-                                    ></textarea>
-                                </div>
-                                
-                                <div>
-                                    <button 
-                                        type="submit"
-                                        class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#2271b3] hover:bg-[#195a91] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] disabled:opacity-50"
-                                        style="background-color: #2271b3;"
-                                        disabled={queryLoading || !queryText.trim()}
-                                    >
-                                        {#if queryLoading}
-                                            <!-- Loading spinner or text -->
-                                            {$_('knowledgeBases.detail.query.loadingButton', { default: 'Querying...' })}
-                                        {:else}
-                                            {$_('knowledgeBases.detail.query.submitButton', { default: 'Submit Query' })}
-                                        {/if}
-                                    </button>
-                                </div>
-                            </form>
-                    
-                            <!-- Query Results Section -->
-                            {#if queryLoading}
-                                <div class="mt-4 p-4 border rounded-md bg-gray-50 text-center text-gray-500">
-                                    {$_('knowledgeBases.detail.query.loadingResults', { default: 'Fetching results...' })}
-                                </div>
-                            {/if}
-                    
-                            {#if queryError}
-                                <div class="mt-4 p-4 border rounded-md bg-red-50 text-red-700">
-                                    <p class="font-bold">{$_('knowledgeBases.detail.query.errorTitle', { default: 'Error:' })}</p>
-                                    <pre class="whitespace-pre-wrap text-sm">{queryError}</pre>
-                                </div>
-                            {/if}
-                    
-                            {#if queryResult}
-                                <div class="mt-4 p-4 border rounded-md bg-blue-50 space-y-4">
-                                    <h4 class="text-md font-medium text-gray-900">
-                                        {$_('knowledgeBases.detail.query.resultsTitle', { default: 'Query Results:' })}
-                                    </h4>
-                                    
-                                    {#if queryResult.results && queryResult.results.length > 0}
-                                        <div class="space-y-6">
-                                            {#each queryResult.results as result, i}
-                                                <div class="p-4 bg-white rounded-md shadow-sm border border-gray-200">
-                                                    
-                                                    <!-- File Link (if available) -->
-                                                    {#if result.metadata?.file_url && result.metadata?.filename}
-                                                        <div class="mb-2 text-sm">
-                                                            <a 
-                                                                href={knowledgeBaseFileUrl(result.metadata.file_url)}
-                                                                target="_blank" 
-                                                                rel="noopener noreferrer"
-                                                                class="text-[#2271b3] hover:text-[#195a91] hover:underline font-medium"
-                                                                style="color: #2271b3;"
-                                                                title={`Open file: ${result.metadata.original_filename || result.metadata.filename}`}
-                                                            >
-                                                                
-                                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline-block mr-1 -mt-0.5" viewBox="0 0 20 20" fill="currentColor">
-                                                                    <path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0l-1.5-1.5a2 2 0 112.828-2.828l1.5 1.5a.5.5 0 00.707 0l1.5-1.5a.5.5 0 00-.707-.707l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0l1.5 1.5a.5.5 0 00.707 0l1.5-1.5a.5.5 0 00-.707-.707l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0l-1.5-1.5a2 2 0 112.828-2.828l1.5 1.5a.5.5 0 00.707 0l1.5-1.5a.5.5 0 00-.707-.707l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5a2 2 0 11-2.828-2.828z" clip-rule="evenodd" />
-                                                                </svg>
-                                                                {result.metadata.original_filename || result.metadata.filename}
-                                                            </a>
-                                                        </div>
-                                                    {/if}
+                        {#if selectedPlugin && selectedPlugin.parameters && visibleParamKeys.length > 0}
+                            <div class="flex flex-col gap-4 border-t border-line px-5 py-4">
+                                <h3 class="text-sm font-bold text-ink">{$_('knowledgeBases.fileUpload.parametersLabel', { default: 'Plugin Parameters' })}</h3>
 
-                                                    <div class="flex justify-between items-start mb-2">
-                                                        <h5 class="text-sm font-semibold text-[#2271b3]" style="color: #2271b3;">
-                                                            {$_('knowledgeBases.detail.query.resultItemTitle', { default: 'Result' })} {i + 1}
-                                                        </h5>
-                                                        <span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                                                            {$_('knowledgeBases.detail.query.similarityLabel', { default: 'Similarity:' })} {result.similarity.toFixed(4)}
-                                                        </span>
-                                                    </div>
+                                {#each basicParamKeys as paramName (paramName)}
+                                    {@render paramField(paramName)}
+                                {/each}
 
-                                                    <div class="text-sm text-gray-700 mb-3">
-                                                        <p class="font-medium mb-1">{$_('knowledgeBases.detail.query.contentLabel', { default: 'Content:' })}</p>
-                                                        <div class="prose prose-sm max-w-none p-2 border rounded bg-gray-50 whitespace-pre-wrap break-words">
-                                                            {result.data}
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="text-xs text-gray-500 border-t pt-2">
-                                                        <p class="font-medium mb-1">{$_('knowledgeBases.detail.query.metadataLabel', { default: 'Metadata:' })}</p> 
-                                                        <pre class="whitespace-pre-wrap text-xs bg-gray-50 p-2 rounded shadow-inner overflow-x-auto">{JSON.stringify(result.metadata, null, 2)}</pre>
-                                                    </div>
-                                                </div>
+                                <!-- Parameters that already have a default value: most people never touch them -->
+                                {#if hasAdvancedParams}
+                                    <details bind:open={advancedMode} class={basicParamKeys.length ? 'border-t border-line pt-3' : ''}>
+                                        <summary class="cursor-pointer text-sm font-semibold text-muted hover:text-ink">
+                                            {$_('knowledgeBases.fileUpload.advancedMode', { default: 'Advanced' })}
+                                        </summary>
+                                        <div class="mt-4 flex flex-col gap-4">
+                                            {#each advancedParamKeys as paramName (paramName)}
+                                                {@render paramField(paramName)}
                                             {/each}
                                         </div>
-                                    {:else}
-                                        <p class="text-sm text-gray-600">{$_('knowledgeBases.detail.query.noResults', { default: 'No relevant results found for your query.' })}</p>
-                                    {/if}
-
-                                    <!-- Optional: Keep raw JSON for debugging -->
-                                    <details class="text-xs">
-                                        <summary class="cursor-pointer text-gray-500 hover:text-gray-700">{$_('knowledgeBases.detail.query.showRawJson', { default: 'Show Raw JSON Response' })}</summary>
-                                        <pre class="mt-2 whitespace-pre-wrap text-xs bg-white p-2 rounded shadow-sm overflow-x-auto">{JSON.stringify(queryResult, null, 2)}</pre>
                                     </details>
-                                </div>
+                                {/if}
+                            </div>
+                        {/if}
+
+                        <!-- Form footer. `div.border-t > div.px-4 button` is how end-to-end tests reach "Run Ingestion". -->
+                        <div class="border-t border-line">
+                            <div class="flex flex-wrap items-center justify-end gap-3 px-4 py-3 sm:px-5">
+                                {#if uploadSuccess}
+                                    <Alert tone="success" class="flex-1">
+                                        {$_('knowledgeBases.fileUpload.success', { default: 'File uploaded and ingestion started successfully!' })}
+                                    </Alert>
+                                {/if}
+                                {#if uploadError}
+                                    <Alert tone="danger" class="flex-1">{uploadError}</Alert>
+                                {/if}
+                                <Button
+                                    variant="primary"
+                                    type="submit"
+                                    class="shrink-0"
+                                    disabled={(!selectedPlugin) || uploading || (selectedPlugin?.kind === 'file-ingest' && !selectedFile)}
+                                >
+                                    {#if uploading}
+                                        <Spinner />{$_('knowledgeBases.fileUpload.uploadingButton', { default: 'Uploading...' })}
+                                    {:else if selectedPlugin?.kind === 'file-ingest'}
+                                        <Icon name="upload" />{$_('knowledgeBases.fileUpload.uploadButton', { default: 'Upload File' })}
+                                    {:else}
+                                        <Icon name="play" size={15} />{$_('knowledgeBases.fileUpload.runButton', { default: 'Run Ingestion' })}
+                                    {/if}
+                                </Button>
+                            </div>
+                        </div>
+                    </form>
+                {/if}
+            {/key}
+        {/if}
+
+        {#if activeTab === 'query'}
+            <Card title={$_('knowledgeBases.detail.query.title', { default: 'Query Knowledge Base' })} class="w-full max-w-3xl">
+                <form data-aac-transient onsubmit={(e) => { e.preventDefault(); handleQuerySubmit(); }} class="flex flex-col gap-4">
+                    <Field id="query-text" label={$_('knowledgeBases.detail.query.inputLabel', { default: 'Enter your query:' })}>
+                        <textarea id="query-text" rows="3" class={inputClass} bind:value={queryText} required></textarea>
+                    </Field>
+                    <div>
+                        <Button variant="primary" type="submit" disabled={queryLoading || !queryText.trim()}>
+                            {#if queryLoading}
+                                <Spinner />{$_('knowledgeBases.detail.query.loadingButton', { default: 'Querying...' })}
+                            {:else}
+                                <Icon name="search" size={16} />{$_('knowledgeBases.detail.query.submitButton', { default: 'Submit Query' })}
                             {/if}
-                            
+                        </Button>
+                    </div>
+                </form>
+            </Card>
+
+            {#if queryLoading}
+                <p class="flex items-center gap-2 text-sm text-muted" role="status">
+                    <Spinner />{$_('knowledgeBases.detail.query.loadingResults', { default: 'Fetching results...' })}
+                </p>
+            {/if}
+
+            {#if queryError}
+                <Alert tone="danger" title={$_('knowledgeBases.detail.query.errorTitle', { default: 'Error:' })} class="max-w-3xl">
+                    <span class="whitespace-pre-wrap">{queryError}</span>
+                </Alert>
+            {/if}
+
+            {#if queryResult}
+                <section class="flex w-full max-w-3xl flex-col gap-3">
+                    <h2 class="text-sm font-bold text-ink">{$_('knowledgeBases.detail.query.resultsTitle', { default: 'Query Results:' })}</h2>
+
+                    {#if queryResult.results && queryResult.results.length > 0}
+                        {#each queryResult.results as result, i}
+                            <article class="flex flex-col gap-3 rounded-xl border border-line bg-surface px-5 py-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="text-sm font-semibold text-ink">
+                                        {$_('knowledgeBases.detail.query.resultItemTitle', { default: 'Result' })} {i + 1}
+                                    </h3>
+                                    <Badge class="tabular-nums">
+                                        {$_('knowledgeBases.detail.query.similarityLabel', { default: 'Similarity:' })} {result.similarity.toFixed(4)}
+                                    </Badge>
+                                </div>
+
+                                {#if result.metadata?.file_url && result.metadata?.filename}
+                                    <a
+                                        href={knowledgeBaseFileUrl(result.metadata.file_url)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex min-w-0 items-center gap-1.5 self-start text-sm font-semibold text-accent hover:underline"
+                                        title={`Open file: ${result.metadata.original_filename || result.metadata.filename}`}
+                                    >
+                                        <Icon name="file" size={15} /><span class="truncate">{result.metadata.original_filename || result.metadata.filename}</span>
+                                    </a>
+                                {/if}
+
+                                <div>
+                                    <p class="mb-1 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.query.contentLabel', { default: 'Content:' })}</p>
+                                    <div class="rounded-lg bg-canvas px-3 py-2 text-sm break-words whitespace-pre-wrap text-ink">{result.data}</div>
+                                </div>
+
+                                <details>
+                                    <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-ink">{$_('knowledgeBases.detail.query.metadataLabel', { default: 'Metadata:' })}</summary>
+                                    <pre class="mt-2 overflow-x-auto rounded-lg bg-canvas p-3 font-mono text-xs whitespace-pre-wrap text-ink">{JSON.stringify(result.metadata, null, 2)}</pre>
+                                </details>
+                            </article>
+                        {/each}
+                    {:else}
+                        <div class="rounded-xl border border-line bg-surface">
+                            <EmptyState title={$_('knowledgeBases.detail.query.noResults', { default: 'No relevant results found for your query.' })} />
                         </div>
                     {/if}
-                </div>
-            </div>
-            
-        </div>
+
+                    <!-- Raw response, for debugging -->
+                    <details>
+                        <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-ink">{$_('knowledgeBases.detail.query.showRawJson', { default: 'Show Raw JSON Response' })}</summary>
+                        <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface p-3 font-mono text-xs whitespace-pre-wrap text-ink">{JSON.stringify(queryResult, null, 2)}</pre>
+                    </details>
+                </section>
+            {/if}
+        {/if}
+
+        <p class="px-1 text-xs text-muted">
+            {#if kb.owner}{$_('knowledgeBases.detail.ownerLabel', { default: 'Owner' })}: {kb.owner} · {/if}
+            {#if kb.created_at}{$_('knowledgeBases.detail.createdLabel', { default: 'Created' })}: <span class="tabular-nums">{new Date(kb.created_at * 1000).toLocaleString()}</span> · {/if}
+            {$_('knowledgeBases.detail.idLabel', { default: 'ID' })} <span class="font-mono break-all">{kb.id}</span>
+        </p>
     {:else}
-        <div class="p-6 text-center text-gray-500">
-            {$_('knowledgeBases.detail.noData', { default: 'No knowledge base data available.' })}
+        <div class="rounded-xl border border-line bg-surface">
+            <EmptyState title={$_('knowledgeBases.detail.noData', { default: 'No knowledge base data available.' })} />
         </div>
     {/if}
 </div>
 
-<!-- Job Detail Modal -->
-{#if showJobModal && selectedJob}
-    {@const colors = getStatusColors(selectedJob.status)}
-    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-    <div 
-        class="fixed inset-0 z-50 overflow-y-auto" 
-        aria-labelledby="modal-title" 
-        role="dialog" 
-        aria-modal="true"
-    >
-        <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center">
-            <!-- Background overlay -->
-            <div 
-                class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" 
-                aria-hidden="true"
-                onclick={closeJobModal}
-            ></div>
-
-            <!-- Modal panel -->
-            <div class="relative bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all w-full max-w-2xl mx-4">
-                <!-- Modal header -->
-                <div class="bg-gray-50 px-4 py-4 sm:px-6 border-b border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <h3 class="text-lg leading-6 font-semibold text-gray-900" id="modal-title">
-                                {$_('knowledgeBases.detail.jobModal.title', { default: 'Ingestion Job Details' })}
-                            </h3>
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ring-1 ring-inset {colors.bg} {colors.text} {colors.ring}">
-                                {selectedJob.status}
-                            </span>
-                        </div>
-                        <button
-                            type="button"
-                            onclick={closeJobModal}
-                            class="rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#2271b3]"
-                        >
-                            <span class="sr-only">Close</span>
-                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Modal body -->
-                <div class="px-4 py-5 sm:px-6 max-h-[60vh] overflow-y-auto">
-                    <!-- File info -->
-                    <div class="mb-6">
-                        <h4 class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">File Information</h4>
-                        <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
-                            <div>
-                                <dt class="text-xs text-gray-500">Filename</dt>
-                                <dd class="mt-0.5 text-sm font-medium text-gray-900">{selectedJob.original_filename}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-gray-500">Size</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">{selectedJob.file_size ? formatFileSize(selectedJob.file_size) : 'N/A'}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-gray-500">Content Type</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">{selectedJob.content_type || 'N/A'}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-gray-500">Plugin</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">{selectedJob.plugin_name}</dd>
-                            </div>
-                        </dl>
-                    </div>
-
-                    <!-- Processing info -->
-                    <div class="mb-6">
-                        <h4 class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Processing Details</h4>
-                        <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
-                            <div>
-                                <dt class="text-xs text-gray-500">Job ID</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">#{selectedJob.id}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-gray-500">Documents Created</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">{selectedJob.document_count || 0}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-gray-500">Created</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">{formatDate(selectedJob.created_at)}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-gray-500">Duration</dt>
-                                <dd class="mt-0.5 text-sm text-gray-900">{formatDuration(selectedJob.processing_duration_seconds)}</dd>
-                            </div>
-                            {#if selectedJob.processing_started_at}
-                                <div>
-                                    <dt class="text-xs text-gray-500">Started</dt>
-                                    <dd class="mt-0.5 text-sm text-gray-900">{formatDate(selectedJob.processing_started_at)}</dd>
-                                </div>
-                            {/if}
-                            {#if selectedJob.processing_completed_at}
-                                <div>
-                                    <dt class="text-xs text-gray-500">Completed</dt>
-                                    <dd class="mt-0.5 text-sm text-gray-900">{formatDate(selectedJob.processing_completed_at)}</dd>
-                                </div>
-                            {/if}
-                        </dl>
-                    </div>
-
-                    <!-- Progress info (if available) -->
-                    {#if selectedJob.progress && (selectedJob.status === 'processing' || selectedJob.status === 'pending')}
-                        <div class="mb-6">
-                            <h4 class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">Progress</h4>
-            
-                            <!-- Chunks progress - only show if total > 1  -->
-                            {#if (selectedJob.progress.total ?? 0) > 1}
-                                <div class="flex justify-between items-center text-sm mb-2">
-                                    <span class="text-gray-700 font-medium">
-                                        {selectedJob.progress.current || 0} / {selectedJob.progress.total || 0} chunks added
-                                    </span>
-                                    <span class="text-gray-600">
-                                        {(selectedJob.progress.percentage || 0).toFixed(1)}%
-                                    </span>
-                                </div>
-                            {:else}
-                                <!-- During URL crawling/conversion phase, just show percentage if available -->
-                                {#if selectedJob.progress.percentage > 0}
-                                    <div class="flex justify-between items-center text-sm mb-2">
-                                        <span class="text-gray-700 font-medium">Progress</span>
-                                        <span class="text-gray-600">
-                                            {(selectedJob.progress.percentage || 0).toFixed(1)}%
-                                        </span>
-                                    </div>
-                                {/if}
-                            {/if}
-                            
-                            <!-- Progress bar -->
-                            <div class="w-full bg-gray-200 rounded-full h-2.5 mb-2">
-                                <div class="bg-[#2271b3] h-2.5 rounded-full transition-all duration-300" style="width: {selectedJob.progress.percentage || 0}%"></div>
-                            </div>
-                            
-                            <!-- Progress message -->
-                            <p class="text-sm text-gray-600 italic">{selectedJob.progress.message || 'Processing...'}</p>
-                        </div>
-                    {/if}
-
-                    <!-- Processing Statistics (only for completed jobs with stats) -->
-                    {#if selectedJob.processing_stats}
-                        {@const stats = selectedJob.processing_stats}
-                        <div class="mb-6">
-                            <h4 class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                <svg class="h-4 w-4 text-[#2271b3]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                                </svg>
-                                Processing Statistics
-                            </h4>
-                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                                    <div>
-                                        <dt class="text-xs text-blue-600">Content Length</dt>
-                                        <dd class="font-medium text-blue-900">{formatNumber(stats.content_length)} characters</dd>
-                                    </div>
-                                    {#if stats.chunk_stats}
-                                        <div>
-                                            <dt class="text-xs text-blue-600">Chunks</dt>
-                                            <dd class="font-medium text-blue-900">{stats.chunk_stats.count} (avg {Math.round(stats.chunk_stats.avg_size)} chars)</dd>
-                                        </div>
-                                    {/if}
-                                    {#if stats.chunking_strategy}
-                                        <div>
-                                            <dt class="text-xs text-blue-600">Chunking Strategy</dt>
-                                            <dd class="font-medium text-blue-900">{stats.chunking_strategy}</dd>
-                                        </div>
-                                    {/if}
-                                    <div>
-                                        <dt class="text-xs text-blue-600">Images Extracted</dt>
-                                        <dd class="font-medium text-blue-900">{stats.images_extracted}</dd>
-                                    </div>
-                                    {#if stats.llm_calls && stats.llm_calls.length > 0}
-                                        <div>
-                                            <dt class="text-xs text-blue-600">LLM API Calls</dt>
-                                            <dd class="font-medium text-blue-900">{stats.llm_calls.length} ({stats.images_with_llm_descriptions} successful)</dd>
-                                        </div>
-                                        <div>
-                                            <dt class="text-xs text-blue-600">Total LLM Time</dt>
-                                            <dd class="font-medium text-blue-900">{formatMilliseconds(stats.total_llm_duration_ms)}</dd>
-                                        </div>
-                                    {/if}
-                                </dl>
-
-                                <!-- LLM Call Details (expandable) -->
-                                {#if stats.llm_calls && stats.llm_calls.length > 0}
-                                    <details class="mt-3 text-xs">
-                                        <summary class="cursor-pointer text-blue-700 hover:text-blue-900 font-medium">Show LLM call details ({stats.llm_calls.length} calls)</summary>
-                                        <div class="mt-2 space-y-1.5 max-h-40 overflow-y-auto">
-                                            {#each stats.llm_calls as call, i}
-                                                <div class="flex justify-between items-center bg-white/50 rounded px-2 py-1 {call.success ? '' : 'text-red-600'}">
-                                                    <span class="font-mono truncate flex-1">{call.image}</span>
-                                                    <span class="ml-2 whitespace-nowrap">
-                                                        {formatMilliseconds(call.duration_ms)}
-                                                        {#if call.tokens_used}
-                                                            <span class="text-blue-500 ml-1">({call.tokens_used} tokens)</span>
-                                                        {/if}
-                                                        {#if !call.success}
-                                                            <span class="text-red-500 ml-1">✗</span>
-                                                        {:else}
-                                                            <span class="text-green-500 ml-1">✓</span>
-                                                        {/if}
-                                                    </span>
-                                                </div>
-                                            {/each}
-                                        </div>
-                                    </details>
-                                {/if}
-                            </div>
-                        </div>
-
-                        <!-- Processing Log / Stage Timings -->
-                        {#if stats.stage_timings && stats.stage_timings.length > 0}
-                            <div class="mb-6">
-                                <h4 class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                    <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                    </svg>
-                                    Processing Log
-                                </h4>
-                                <div class="bg-gray-50 rounded-lg border border-gray-200 overflow-hidden">
-                                    <table class="min-w-full text-sm divide-y divide-gray-200">
-                                        <thead class="bg-gray-100">
-                                            <tr>
-                                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Stage</th>
-                                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Duration</th>
-                                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-gray-200">
-                                            {#each stats.stage_timings as stage}
-                                                <tr>
-                                                    <td class="px-3 py-2 font-medium text-gray-900 capitalize">{stage.stage.replace(/_/g, ' ')}</td>
-                                                    <td class="px-3 py-2 text-gray-600 font-mono">{formatMilliseconds(stage.duration_ms)}</td>
-                                                    <td class="px-3 py-2 text-gray-600">{stage.message}</td>
-                                                </tr>
-                                            {/each}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        {/if}
-
-                        <!-- Output Files / Artifacts -->
-                        {#if stats.output_files && (stats.output_files.markdown_url || stats.output_files.images_folder_url || stats.output_files.original_file_url)}
-                            <div class="mb-6">
-                                <h4 class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                    <svg class="h-4 w-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                    </svg>
-                                    Output Artifacts
-                                </h4>
-                                <div class="flex flex-wrap gap-2">
-                                    {#if stats.output_files.markdown_url}
-                                        <a 
-                                            href={knowledgeBaseFileUrl(stats.output_files.markdown_url)}
-                                            target="_blank" 
-                                            rel="noopener noreferrer"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md hover:bg-emerald-100 transition-colors text-sm"
-                                        >
-                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
-                                            </svg>
-                                            Markdown
-                                        </a>
-                                    {/if}
-                                    {#if stats.output_files.images_folder_url}
-                                        <a 
-                                            href={knowledgeBaseFileUrl(stats.output_files.images_folder_url)}
-                                            target="_blank" 
-                                            rel="noopener noreferrer"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-md hover:bg-purple-100 transition-colors text-sm"
-                                        >
-                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                            </svg>
-                                            Images ({stats.images_extracted})
-                                        </a>
-                                    {/if}
-                                    {#if stats.output_files.original_file_url}
-                                        <a 
-                                            href={knowledgeBaseFileUrl(stats.output_files.original_file_url)}
-                                            target="_blank" 
-                                            rel="noopener noreferrer"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-700 border border-gray-200 rounded-md hover:bg-gray-100 transition-colors text-sm"
-                                        >
-                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                            </svg>
-                                            Original
-                                        </a>
-                                    {/if}
-                                </div>
-                            </div>
-                        {/if}
-
-                        <!-- Markdown Preview -->
-                        {#if stats.markdown_preview}
-                            <div class="mb-6">
-                                <details class="text-sm">
-                                    <summary class="cursor-pointer text-gray-500 hover:text-gray-700 font-medium flex items-center gap-2">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                        Markdown Preview (first 2000 chars)
-                                    </summary>
-                                    <pre class="mt-2 whitespace-pre-wrap text-xs bg-gray-800 text-gray-100 p-4 rounded-lg overflow-x-auto max-h-64 font-mono leading-relaxed">{stats.markdown_preview}</pre>
-                                </details>
-                            </div>
-                        {/if}
-                    {/if}
-
-                    <!-- Error info (if failed) -->
-                    {#if selectedJob.status === 'failed' && (selectedJob.error_message || selectedJob.error_details)}
-                        <div class="mb-6">
-                            <h4 class="text-sm font-medium text-red-600 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                                </svg>
-                                Error Details
-                            </h4>
-                            <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-                                {#if selectedJob.error_message}
-                                    <p class="text-sm text-red-800 font-medium mb-2">{selectedJob.error_message}</p>
-                                {/if}
-                                {#if selectedJob.error_details}
-                                    <details class="text-xs">
-                                        <summary class="cursor-pointer text-red-700 hover:text-red-900 font-medium">Show technical details</summary>
-                                        <pre class="mt-2 whitespace-pre-wrap text-xs bg-red-100 text-red-900 p-3 rounded overflow-x-auto">{JSON.stringify(selectedJob.error_details, null, 2)}</pre>
-                                    </details>
-                                {/if}
-                            </div>
-                        </div>
-                    {/if}
-
-                    <!-- Plugin parameters (collapsed by default) -->
-                    {#if selectedJob.plugin_params && Object.keys(selectedJob.plugin_params).length > 0}
-                        <div class="mb-4">
-                            <details class="text-sm">
-                                <summary class="cursor-pointer text-gray-500 hover:text-gray-700 font-medium">Plugin Parameters</summary>
-                                <pre class="mt-2 whitespace-pre-wrap text-xs bg-gray-50 text-gray-700 p-3 rounded overflow-x-auto">{JSON.stringify(selectedJob.plugin_params, null, 2)}</pre>
-                            </details>
-                        </div>
-                    {/if}
-                </div>
-
-                <!-- Modal footer -->
-                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-gray-200 gap-2">
-                    <!-- Refresh button -->
-                    <button
-                        type="button"
-                        onclick={refreshSelectedJob}
-                        disabled={jobActionLoading}
-                        class="w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] sm:w-auto sm:text-sm disabled:opacity-50"
-                        title="Refresh job status"
-                    >
-                        <svg class="h-4 w-4 {jobActionLoading ? 'animate-spin' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                        </svg>
-                    </button>
-                    
-                    {#if selectedJob.status === 'failed' && kb?.can_modify === true}
-                        <button
-                            type="button"
-                            onclick={() => selectedJob && handleRetryJob(selectedJob.id)}
-                            disabled={jobActionLoading}
-                            class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-[#2271b3] text-base font-medium text-white hover:bg-[#195a91] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
-                        >
-                            {#if jobActionLoading}
-                                <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                            {/if}
-                            Retry Ingestion
-                        </button>
-                    {/if}
-                    {#if (selectedJob.status === 'pending' || selectedJob.status === 'processing') && kb?.can_modify === true}
-                        <button
-                            type="button"
-                            onclick={() => selectedJob && handleCancelJob(selectedJob.id)}
-                            disabled={jobActionLoading}
-                            class="w-full inline-flex justify-center rounded-md border border-red-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
-                        >
-                            Cancel Job
-                        </button>
-                    {/if}
-                    <button
-                        type="button"
-                        onclick={closeJobModal}
-                        class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#2271b3] sm:mt-0 sm:w-auto sm:text-sm"
-                    >
-                        Close
-                    </button>
-                </div>
+<!-- Job detail dialog. `busy` while the cancel confirmation is open, so Escape only closes the one on top. -->
+<Dialog
+    open={showJobModal && !!selectedJob}
+    id="kb-job"
+    size="lg"
+    title={$_('knowledgeBases.detail.jobModal.title', { default: 'Ingestion Job Details' })}
+    onclose={closeJobModal}
+    busy={showCancelJobModal}
+>
+    {#if selectedJob}
+        <div class="flex flex-col gap-5">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {@render statusBadge(selectedJob)}
+                <span class="min-w-0 text-sm font-semibold break-words text-ink">{selectedJob.original_filename}</span>
             </div>
+
+            {#if selectedJob.progress && (selectedJob.status === 'processing' || selectedJob.status === 'pending')}
+                <section>
+                    <div class="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                        <h4 class="font-semibold text-ink">
+                            {#if (selectedJob.progress.total ?? 0) > 1}
+                                <span class="tabular-nums">{selectedJob.progress.current || 0} / {selectedJob.progress.total || 0}</span> chunks added
+                            {:else}
+                                {$_('knowledgeBases.detail.jobModal.progress', { default: 'Progress' })}
+                            {/if}
+                        </h4>
+                        {#if (selectedJob.progress.total ?? 0) > 1 || (selectedJob.progress.percentage ?? 0) > 0}
+                            <span class="text-muted tabular-nums">{(selectedJob.progress.percentage || 0).toFixed(1)}%</span>
+                        {/if}
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-sunken">
+                        <div class="h-2 rounded-full bg-accent transition-all duration-300" style="width: {selectedJob.progress.percentage || 0}%"></div>
+                    </div>
+                    <p class="mt-1.5 text-sm text-muted">{selectedJob.progress.message || 'Processing...'}</p>
+                </section>
+            {/if}
+
+            {#if selectedJob.status === 'failed' && (selectedJob.error_message || selectedJob.error_details)}
+                <section class="flex flex-col gap-2">
+                    <Alert tone="danger" title={$_('knowledgeBases.detail.jobModal.errorDetails', { default: 'Error Details' })}>
+                        {selectedJob.error_message || ''}
+                    </Alert>
+                    {#if selectedJob.error_details}
+                        <details>
+                            <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-ink">{$_('knowledgeBases.detail.jobModal.showTechnical', { default: 'Show technical details' })}</summary>
+                            <pre class="mt-2 overflow-x-auto rounded-lg bg-canvas p-3 font-mono text-xs whitespace-pre-wrap text-ink">{JSON.stringify(selectedJob.error_details, null, 2)}</pre>
+                        </details>
+                    {/if}
+                </section>
+            {/if}
+
+            <section>
+                <h4 class="mb-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.fileInformation', { default: 'File Information' })}</h4>
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
+                    {@render fact($_('knowledgeBases.detail.jobModal.filename', { default: 'Filename' }), selectedJob.original_filename)}
+                    {@render fact($_('knowledgeBases.detail.jobModal.size', { default: 'Size' }), selectedJob.file_size ? formatFileSize(selectedJob.file_size) : 'N/A')}
+                    {@render fact($_('knowledgeBases.detail.jobModal.contentType', { default: 'Content Type' }), selectedJob.content_type || 'N/A')}
+                    {@render fact($_('knowledgeBases.detail.jobModal.plugin', { default: 'Plugin' }), selectedJob.plugin_name)}
+                </dl>
+            </section>
+
+            <section>
+                <h4 class="mb-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.processingDetails', { default: 'Processing Details' })}</h4>
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 tabular-nums">
+                    {@render fact($_('knowledgeBases.detail.jobModal.jobId', { default: 'Job ID' }), `#${selectedJob.id}`)}
+                    {@render fact($_('knowledgeBases.detail.jobModal.documentsCreated', { default: 'Documents Created' }), selectedJob.document_count || 0)}
+                    {@render fact($_('knowledgeBases.detail.jobModal.created', { default: 'Created' }), formatDate(selectedJob.created_at))}
+                    {@render fact($_('knowledgeBases.detail.jobModal.duration', { default: 'Duration' }), formatDuration(selectedJob.processing_duration_seconds))}
+                    {#if selectedJob.processing_started_at}
+                        {@render fact($_('knowledgeBases.detail.jobModal.started', { default: 'Started' }), formatDate(selectedJob.processing_started_at))}
+                    {/if}
+                    {#if selectedJob.processing_completed_at}
+                        {@render fact($_('knowledgeBases.detail.jobModal.completed', { default: 'Completed' }), formatDate(selectedJob.processing_completed_at))}
+                    {/if}
+                </dl>
+            </section>
+
+            {#if selectedJob.processing_stats}
+                {@const stats = selectedJob.processing_stats}
+                <section>
+                    <h4 class="mb-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.processingStatistics', { default: 'Processing Statistics' })}</h4>
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 tabular-nums">
+                        {@render fact($_('knowledgeBases.detail.jobModal.contentLength', { default: 'Content Length' }), `${formatNumber(stats.content_length)} characters`)}
+                        {#if stats.chunk_stats}
+                            {@render fact($_('knowledgeBases.detail.jobModal.chunks', { default: 'Chunks' }), `${stats.chunk_stats.count} (avg ${Math.round(stats.chunk_stats.avg_size)} chars)`)}
+                        {/if}
+                        {#if stats.chunking_strategy}
+                            {@render fact($_('knowledgeBases.detail.jobModal.chunkingStrategy', { default: 'Chunking Strategy' }), stats.chunking_strategy)}
+                        {/if}
+                        {@render fact($_('knowledgeBases.detail.jobModal.imagesExtracted', { default: 'Images Extracted' }), stats.images_extracted)}
+                        {#if stats.llm_calls && stats.llm_calls.length > 0}
+                            {@render fact($_('knowledgeBases.detail.jobModal.llmCalls', { default: 'LLM API Calls' }), `${stats.llm_calls.length} (${stats.images_with_llm_descriptions} successful)`)}
+                            {@render fact($_('knowledgeBases.detail.jobModal.llmTime', { default: 'Total LLM Time' }), formatMilliseconds(stats.total_llm_duration_ms))}
+                        {/if}
+                    </dl>
+
+                    {#if stats.llm_calls && stats.llm_calls.length > 0}
+                        <details class="mt-3">
+                            <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-ink">Show LLM call details ({stats.llm_calls.length} calls)</summary>
+                            <ul class="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto text-xs">
+                                {#each stats.llm_calls as call}
+                                    <li class="flex items-center justify-between gap-2 rounded-md bg-canvas px-2 py-1 {call.success ? 'text-ink' : 'text-danger'}">
+                                        <span class="min-w-0 flex-1 truncate font-mono">{call.image}</span>
+                                        <span class="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+                                            {formatMilliseconds(call.duration_ms)}
+                                            {#if call.tokens_used}<span class="text-muted">({call.tokens_used} tokens)</span>{/if}
+                                            <Icon name={call.success ? 'check' : 'close'} size={12} class={call.success ? 'text-accent' : 'text-danger'} />
+                                        </span>
+                                    </li>
+                                {/each}
+                            </ul>
+                        </details>
+                    {/if}
+                </section>
+
+                {#if stats.stage_timings && stats.stage_timings.length > 0}
+                    <section>
+                        <h4 class="mb-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.processingLog', { default: 'Processing Log' })}</h4>
+                        <div class="overflow-x-auto rounded-lg border border-line">
+                            <table class="min-w-full text-left text-sm">
+                                <thead>
+                                    <tr>
+                                        <th class="px-3 py-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.stage', { default: 'Stage' })}</th>
+                                        <th class="px-3 py-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.duration', { default: 'Duration' })}</th>
+                                        <th class="px-3 py-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.details', { default: 'Details' })}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {#each stats.stage_timings as stage}
+                                        <tr class="border-t border-line">
+                                            <td class="px-3 py-2 font-semibold text-ink capitalize">{stage.stage.replace(/_/g, ' ')}</td>
+                                            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-muted">{formatMilliseconds(stage.duration_ms)}</td>
+                                            <td class="px-3 py-2 text-muted">{stage.message}</td>
+                                        </tr>
+                                    {/each}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                {/if}
+
+                {#if stats.output_files && (stats.output_files.markdown_url || stats.output_files.images_folder_url || stats.output_files.original_file_url)}
+                    <section>
+                        <h4 class="mb-2 text-xs font-semibold text-muted">{$_('knowledgeBases.detail.jobModal.outputArtifacts', { default: 'Output Artifacts' })}</h4>
+                        <div class="flex flex-wrap gap-2">
+                            {#if stats.output_files.markdown_url}
+                                <Button size="sm" href={knowledgeBaseFileUrl(stats.output_files.markdown_url)} target="_blank" rel="noopener noreferrer">
+                                    Markdown<Icon name="external" size={13} />
+                                </Button>
+                            {/if}
+                            {#if stats.output_files.images_folder_url}
+                                <Button size="sm" href={knowledgeBaseFileUrl(stats.output_files.images_folder_url)} target="_blank" rel="noopener noreferrer">
+                                    Images ({stats.images_extracted})<Icon name="external" size={13} />
+                                </Button>
+                            {/if}
+                            {#if stats.output_files.original_file_url}
+                                <Button size="sm" href={knowledgeBaseFileUrl(stats.output_files.original_file_url)} target="_blank" rel="noopener noreferrer">
+                                    Original<Icon name="external" size={13} />
+                                </Button>
+                            {/if}
+                        </div>
+                    </section>
+                {/if}
+
+                {#if stats.markdown_preview}
+                    <details>
+                        <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-ink">Markdown Preview (first 2000 chars)</summary>
+                        <pre class="mt-2 max-h-64 overflow-auto rounded-lg bg-canvas p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink">{stats.markdown_preview}</pre>
+                    </details>
+                {/if}
+            {/if}
+
+            {#if selectedJob.plugin_params && Object.keys(selectedJob.plugin_params).length > 0}
+                <details>
+                    <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-ink">{$_('knowledgeBases.fileUpload.parametersLabel', { default: 'Plugin Parameters' })}</summary>
+                    <pre class="mt-2 overflow-x-auto rounded-lg bg-canvas p-3 font-mono text-xs whitespace-pre-wrap text-ink">{JSON.stringify(selectedJob.plugin_params, null, 2)}</pre>
+                </details>
+            {/if}
         </div>
-    </div>
-{/if}
+    {/if}
+
+    {#snippet footer()}
+        {#if selectedJob}
+            <Button onclick={refreshSelectedJob} disabled={jobActionLoading} title="Refresh job status">
+                <Icon name="refresh" size={15} class={jobActionLoading ? 'animate-spin' : ''} />{$_('knowledgeBases.detail.refreshStatus', { default: 'Refresh Status' })}
+            </Button>
+            {#if (selectedJob.status === 'pending' || selectedJob.status === 'processing') && kb?.can_modify === true}
+                <Button onclick={() => selectedJob && handleCancelJob(selectedJob.id)} disabled={jobActionLoading}>
+                    {$_('knowledgeBases.detail.jobModal.cancelJob', { default: 'Cancel Job' })}
+                </Button>
+            {/if}
+            {#if selectedJob.status === 'failed' && kb?.can_modify === true}
+                <Button variant="primary" onclick={() => selectedJob && handleRetryJob(selectedJob.id)} disabled={jobActionLoading}>
+                    {#if jobActionLoading}<Spinner />{/if}{$_('knowledgeBases.detail.jobModal.retry', { default: 'Retry Ingestion' })}
+                </Button>
+            {/if}
+        {/if}
+    {/snippet}
+</Dialog>
 
 <!-- Delete File Confirmation Modal -->
 <ConfirmationModal

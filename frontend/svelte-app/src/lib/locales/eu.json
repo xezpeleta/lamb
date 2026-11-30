@@ -1,4 +1,39 @@
 {
+  "learningScenarios": {
+    "whatIs": "Zer da ikaskuntza-eszenatoki bat?"
+  },
+  "orgAdmin": {
+    "managingOther": "Ez da zure erakundea",
+    "lti": {
+      "deleteConfirm": "Erakunde honen sortzaile-LTI gakoa ezabatu? Irakasleek ezingo dute LAMB Creator LMStik ireki gako horrekin.",
+      "toggleSecret": "Erakutsi edo ezkutatu sekretua"
+    },
+    "api": {
+      "showModels": "Erakutsi ereduak"
+    },
+    "users": {
+      "canShareFor": "Parteka dezake: {name}",
+      "selectOne": "Hautatu {name}",
+      "selectAll": "Hautatu erabiltzaile guztiak"
+    },
+    "groups": {
+      "access": "Sarbidea eta kostuak",
+      "lms": "LMS",
+      "models": "Ereduak eta lehenetsiak",
+      "assistants": "Laguntzaileak",
+      "people": "Pertsonak",
+      "overview": "Laburpena"
+    },
+    "sectionsLabel": "Erakundearen atalak"
+  },
+  "agent": {
+    "history": {
+      "session": "Saioa"
+    }
+  },
+  "evaluaitor": {
+    "description": "Ikasleen lana ebaluatzeko errubrikak: zureak eta txantiloi gisa partekatutakoak."
+  },
   "app": {
     "title": "Sortzaile Interfazea",
     "welcome": "Ongi etorri Sortzaile Interfazera",
@@ -31,6 +66,9 @@
     "loading": "Kargatzen..."
   },
   "nav": {
+    "allOrganizations": "Erakunde guztiak…",
+    "managedOrganization": "Kudeatzen ari zaren erakundea",
+    "groupPlatform": "Plataforma",
     "home": "Hasiera",
     "assistants": "Laguntzaileak",
     "settings": "Ezarpenak",
@@ -40,7 +78,15 @@
     "admin": "Administrazioa",
     "orgAdmin": "Erakunde Admin",
     "sources": "Ezagutza Iturriak",
-    "rubrics": "Ebaluazio-eskalak"
+    "rubrics": "Ebaluazio-eskalak",
+    "groupBuild": "Sortu",
+    "groupTeach": "Irakatsi",
+    "groupManage": "Kudeatu",
+    "organization": "Erakundea",
+    "system": "Sistema",
+    "openMenu": "Ireki menua",
+    "closeMenu": "Itxi menua",
+    "menu": "Menu nagusia"
   },
   "assistants": {
     "title": "Ikaskuntza Laguntzaileak",
@@ -148,6 +194,15 @@
       "unknownError": "Errorea laguntzailea sortzean: Errore ezezaguna"
     },
     "detail": {
+      "overviewTab": "Laburpena",
+      "configureTab": "Konfiguratu",
+      "testTab": "Probatu",
+      "testCasesTab": "Proba-kasuak",
+      "conversationsTab": "Elkarrizketak",
+      "ltiHelp": "Sortu kanpoko tresna motako jarduera bat zure LMSan eta itsatsi balio hauek.",
+      "ltiSecretHint": "Eskatu sekretua zure administratzaileari.",
+      "notPublishedHint": "Ikasleek ezin dute laguntzaile hau erabili argitaratu arte.",
+      "advanced": "Aurreratua",
       "propertiesTab": "Propietateak",
       "editTab": "Editatu",
       "shareTab": "Partekatu",
@@ -165,6 +220,7 @@
       "configuration": "Konfigurazioa"
     },
     "sharing": {
+      "noAvailable": "Ez dago beste inor partekatzeko.",
       "title": "Partekatutako Erabiltzaileak",
       "description": "Kudeatu nork duen laguntzaile honetarako sarbidea",
       "noShares": "Laguntzaile hau oraindik ez da inorekin partekatu.",
@@ -230,6 +286,9 @@
     "errorTitle": "Errorea:",
     "notSet": "Ez ezarrita",
     "form": {
+      "modelSection": {
+        "title": "Eredua eta ezagutza"
+      },
       "filters": {
         "title": "Prompt-iragazkiak",
         "description": "Sistemaren promptari behin aplikatzen zaio, elkarrizketa hastean. Balioak berdin mantentzen dira elkarrizketa osoan.",
@@ -334,6 +393,7 @@
         "configLocation": "Ikusi errubrika aukerak Prompt Txantiloiaren atalaren azpian"
       },
       "import": {
+        "hint": "Hasi hutsetik, edo ekarri lehenago esportatu zenuen laguntzaile bat.",
         "button": "JSON-etik inportatu",
         "error": "Inportazio Errorea",
         "success": "Laguntzailearen datuak arrakastaz inportatuta! Mesedez berrikusi eta gorde.",
@@ -401,6 +461,49 @@
     "exporting": "Esportatzen..."
   },
   "knowledgeBases": {
+    "fileUpload": {
+      "optionalFileHelp": "Aukerakoa: fitxategi bat hautatzen bada, ingesta fitxategia igoz egiten da. Utzi hutsik ingesta zuzena egiteko.",
+      "noPlugins": "Ez dago ingesta-pluginik erabilgarri.",
+      "loadingPlugins": "Ingesta-pluginak kargatzen...",
+      "controlsOptions": "aukerak kontrolatzen ditu"
+    },
+    "detail": {
+      "jobModal": {
+        "retry": "Saiatu berriro ingesta",
+        "cancelJob": "Utzi lana bertan behera",
+        "outputArtifacts": "Irteerako artefaktuak",
+        "details": "Xehetasunak",
+        "stage": "Fasea",
+        "processingLog": "Prozesamenduaren erregistroa",
+        "llmTime": "LLMaren denbora osoa",
+        "llmCalls": "LLM APIrako deiak",
+        "imagesExtracted": "Ateratako irudiak",
+        "chunkingStrategy": "Zatikatze-estrategia",
+        "chunks": "Zatiak",
+        "contentLength": "Edukiaren luzera",
+        "processingStatistics": "Prozesamenduaren estatistikak",
+        "completed": "Amaituta",
+        "started": "Hasita",
+        "duration": "Iraupena",
+        "created": "Sortua",
+        "documentsCreated": "Sortutako dokumentuak",
+        "jobId": "Lanaren IDa",
+        "processingDetails": "Prozesamenduaren xehetasunak",
+        "plugin": "Plugina",
+        "contentType": "Eduki mota",
+        "size": "Tamaina",
+        "filename": "Fitxategi-izena",
+        "fileInformation": "Fitxategiaren informazioa",
+        "showTechnical": "Erakutsi xehetasun teknikoak",
+        "errorDetails": "Errorearen xehetasunak",
+        "progress": "Aurrerapena"
+      },
+      "statusUnknown": "Ezezaguna",
+      "loadingShort": "Kargatzen...",
+      "statusDetailsHint": "Egin klik xehetasunak ikusteko",
+      "filesCount": "fitxategi",
+      "loadingStatus": "Egoera kargatzen..."
+    },
     "title": "Ezagutza Baseak",
     "pageTitle": "Ezagutza Baseak",
     "pageDescription": "Kudeatu zure ezagutza baseak ikaskuntza laguntzaileekin erabiltzeko.",
@@ -478,6 +581,10 @@
       "nameTooLong": "Izenak 50 karaktere baino gutxiago eduki behar ditu"
     },
     "list": {
+      "unshareButton": "Utzi partekatzeari",
+      "shareButton": "Partekatu",
+      "clearSearch": "Garbitu bilaketa",
+      "noMatches": "Ez dago zure bilaketarekin bat datorren ezagutza-baserik",
       "title": "Ezagutza Baseak",
       "createButton": "Ezagutza Basea Sortu",
       "loading": "Ezagutza baseak kargatzen...",
@@ -527,12 +634,20 @@
     "pageN": "{page}. orria"
   },
   "rubrics": {
+    "deleteModal": {
+      "confirmation": "Ziur \"{name}\" errubrika ezabatu nahi duzula? Ekintza hau ezin da desegin.",
+      "title": "Ezabatu errubrika"
+    },
+    "totalItems": "errubrika",
+    "of": "/",
+    "showingFiltered": "Erakusten:",
     "title": "Ebaluatzailea",
     "subtitle": "Hezkuntza Errubrikak",
     "myRubrics": "Nire Errubrikak",
     "templates": "Txantiloiak",
     "createRubric": "Sortu Errubirka",
     "form": {
+      "levelScore": "Puntuazioa",
       "createTitle": "Sortu Errubrika Berria",
       "editTitle": "Editatu Errubirka",
       "description": "Definitu zure ebaluazio-irizpideak eta errendimendu-mailak",
@@ -624,6 +739,7 @@
       "gradeLevelPlaceholder": "adib., 6-8, 9-12, K-2, Helduen Hezkuntza"
     },
     "aiChat": {
+      "send": "Bidali",
       "title": "AA Laguntzailea",
       "thinking": "Pentsatzen...",
       "clear": "Garbitu",
@@ -642,6 +758,11 @@
     }
   },
   "promptTemplates": {
+    "promptsSection": "Promptak",
+    "detailsSection": "Xehetasunak",
+    "actions": "Ekintzak",
+    "select": "Hautatu",
+    "selected": "hautatuta",
     "title": "Prompt Txantiloiak",
     "description": "Sortu eta kudeatu zure laguntzaileentzako prompt txantiloi berrerabilgarriak",
     "myTemplates": "Nire Txantiloiak",
@@ -677,13 +798,34 @@
     }
   },
   "admin": {
+    "descriptions": {
+      "userDetail": "Erabiltzaile honek duena eta berarekin partekatu dena.",
+      "ltiSettings": "Moodle bezalako ikaskuntza-plataformak LAMBera nola konektatzen diren.",
+      "organizations": "Erakunde bakoitzak bere erabiltzaileak, laguntzaileak eta konfigurazioa ditu.",
+      "users": "Plataformako kontu guztiak: sortu erabiltzaileak, berrezarri pasahitzak, gaitu edo desgaitu sarbidea.",
+      "dashboard": "Zure LAMB plataformaren estatistiken laburpena."
+    },
+    "sectionsLabel": "Sistemaren atalak",
     "tabs": {
+      "ltiSettings": "LTI ezarpenak",
       "dashboard": "Kontrol Panela",
       "users": "Erabiltzaile Kudeaketa",
       "organizations": "Erakundeak",
       "costManagement": "Kostuen Kudeaketa"
     },
     "dashboard": {
+      "loadStats": "Kargatu estatistikak",
+      "refreshStats": "Freskatu estatistikak",
+      "manageOrganizations": "Kudeatu erakundeak",
+      "manageUsers": "Kudeatu erabiltzaileak",
+      "tryAgain": "Saiatu berriro",
+      "loadingStats": "Sistemaren estatistikak kargatzen...",
+      "drafts": "zirriborro",
+      "endUsers": "azken erabiltzaile",
+      "creators": "sortzaile",
+      "inactive": "inaktibo",
+      "disabled": "desgaituta",
+      "active": "aktibo",
       "title": "Administrazio Panela",
       "welcome": "Ongi etorri administrazio eremura. Erabili goiko fitxak nabigatzeko."
     },
@@ -727,6 +869,7 @@
         "cannotDisableSelf": "Ezin duzu zure kontua desgaitu"
       },
       "bulkActions": {
+        "label": "Hautatutako erabiltzaileentzako ekintzak",
         "selected": "{count} erabiltzaile hautatuta",
         "selectedPlural": "{count} erabiltzaile hautatuta",
         "disableSelected": "Desgaitu Hautatuak",
@@ -785,6 +928,8 @@
       }
     },
     "organizations": {
+      "noMatch": "Ez dago zure bilaketarekin bat datorren erakunderik.",
+      "searchPlaceholder": "Bilatu erakundeak...",
       "title": "Erakunde Kudeaketa",
       "loading": "Erakundeak kargatzen...",
       "errorTitle": "Errorea:",
@@ -918,6 +1063,8 @@
       "createRubric": "Errubrika Sortu",
       "createTemplate": "Txantiloia Sortu",
       "manageAssistants": "Laguntzaileak Kudeatu",
+      "draft": "Zirriborroa",
+      "noAssistants": "Oraindik ez duzu laguntzailerik.",
       "orgRole": {
         "owner": "Jabea",
         "admin": "Administratzailea",
@@ -943,6 +1090,8 @@
     }
   },
   "libraries": {
+    "itemCount": "{count} elementu",
+    "searchPlaceholder": "Bilatu liburutegiak...",
     "title": "Liburutegiak",
     "pageTitle": "Liburutegiak",
     "pageDescription": "Kudeatu zure dokumentu liburutegiak.",
@@ -992,6 +1141,8 @@
       "empty": "Elementurik ez. Igo fitxategi bat edo inportatu edukia hasteko."
     },
     "sharing": {
+      "makePrivate": "Egin pribatu",
+      "shareWithOrg": "Partekatu erakundearekin",
       "label": "Partekatzea",
       "shared": "Partekatua",
       "private": "Pribatua"

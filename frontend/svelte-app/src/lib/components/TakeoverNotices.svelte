@@ -4,6 +4,7 @@
 	import { locale } from 'svelte-i18n';
 	import { takeoverNotices, dismissTakeoverNotices } from '$lib/services/takeoverService';
 	import { takeoverText, fill, when } from '$lib/utils/takeoverText';
+	import { Button } from '$lib/ui';
 
 	const text = $derived(takeoverText($locale));
 	/** @type {any[]} */
@@ -21,23 +22,18 @@
 </script>
 
 {#if notices.length}
-	<div class="takeover-notice" role="status">
-		<strong>{text.noticeTitle}</strong>
-		<ul>
-			{#each notices as n (n.id)}
-				<li>{n.active
-					? fill(text.noticeActive, { actor: n.actor_name, email: n.actor_email, start: when(n.started_at, $locale) })
-					: fill(text.noticeEnded, { actor: n.actor_name, email: n.actor_email, start: when(n.started_at, $locale), end: when(n.ended_at, $locale) })}</li>
-			{/each}
-		</ul>
-		<p>{text.noticeWhy}</p>
-		{#if notices.some(n => !n.active)}<button type="button" onclick={dismiss}>{text.dismiss}</button>{/if}
+	<div role="status" class="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-warn/30 bg-warn-soft px-4 py-1.5 text-sm text-warn">
+		<div class="min-w-0 [overflow-wrap:anywhere]">
+			<strong class="font-semibold">{text.noticeTitle}</strong>
+			<ul class="inline">
+				{#each notices as n (n.id)}
+					<li class="inline">{n.active
+						? fill(text.noticeActive, { actor: n.actor_name, email: n.actor_email, start: when(n.started_at, $locale) })
+						: fill(text.noticeEnded, { actor: n.actor_name, email: n.actor_email, start: when(n.started_at, $locale), end: when(n.ended_at, $locale) })}{' '}</li>
+				{/each}
+			</ul>
+			<span>{text.noticeWhy}</span>
+		</div>
+		{#if notices.some(n => !n.active)}<Button size="sm" onclick={dismiss}>{text.dismiss}</Button>{/if}
 	</div>
 {/if}
-
-<style>
-	.takeover-notice { margin: 0.75rem auto; max-width: 64rem; padding: 0.75rem 1rem; border: 1px solid #fcd34d;
-		background: #fffbeb; color: #78350f; border-radius: 0.5rem; font-size: 0.875rem; }
-	.takeover-notice ul { margin: 0.25rem 0 0.5rem 1.25rem; list-style: disc; }
-	.takeover-notice button { background: #92400e; color: #fff; border-radius: 0.375rem; padding: 0.25rem 0.75rem; }
-</style>

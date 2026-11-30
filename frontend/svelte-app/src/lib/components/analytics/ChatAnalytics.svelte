@@ -17,6 +17,7 @@
     import { _ } from '$lib/i18n';
     import { renderMarkdownWithMath } from '$lib/utils/renderMarkdown.js';
     import Pagination from '$lib/components/common/Pagination.svelte';
+    import { Alert, Badge, Button, Card, EmptyState, Field, Icon, Spinner, inputClass } from '$lib/ui';
     import { 
         getAssistantChats, 
         getAssistantStats, 
@@ -32,7 +33,7 @@
     // State
     let loading = $state(true);
     let error = $state('');
-    let stats = $state(null);
+    let stats = $state(/** @type {any} */ (null));
     let chats = $state([]);
     let timeline = $state([]);
     
@@ -52,7 +53,7 @@
     
     // Expanded chats state (replaces modal)
     // Map of chat.id -> { loading: boolean, messages: [], error: string|null }
-    let expandedChats = $state({});
+    let expandedChats = $state(/** @type {Record<string, any>} */ ({}));
     
     // Derived values
     let assistantId = $derived(assistant?.id);
@@ -195,418 +196,173 @@
     function isExpanded(chatId) {
         return !!expandedChats[chatId];
     }
+
+    let activeFilterCount = $derived((startDate ? 1 : 0) + (endDate ? 1 : 0) + (selectedUserId ? 1 : 0) + (searchContent ? 1 : 0));
+    let maxTimelineChats = $derived(Math.max(1, ...timeline.map((t) => t.chat_count)));
 </script>
 
 {#if !loading && !error && assistant?.id}
 <span hidden data-aac-resource="assistant" data-aac-id={assistant.id} data-aac-tab="activity"></span>
 {/if}
 
-<div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div class="flex items-baseline gap-3">
-            <h2 class="text-xl font-semibold text-gray-800">
-                Activity
-            </h2>
-            <p class="text-sm text-gray-500">Chat history and usage for {assistantName}</p>
-        </div>
-        <button
-            type="button"
-            onclick={loadData}
-            disabled={loading}
-            class="px-3 py-1.5 text-sm bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
-        >
-            {loading ? 'Loading...' : '🔄 Refresh'}
-        </button>
+{#snippet stat(/** @type {any} */ value, /** @type {string} */ label)}
+    <div class="min-w-0">
+        <dd class="text-xl font-bold text-ink tabular-nums">{value}</dd>
+        <dt class="truncate text-xs text-muted">{label}</dt>
     </div>
-    
+{/snippet}
+
+<div class="flex flex-col gap-5">
     {#if error}
-        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md">
+        <Alert tone="danger">
             {error}
-        </div>
+            {#snippet actions()}<Button size="sm" onclick={loadData}>Refresh</Button>{/snippet}
+        </Alert>
     {/if}
-    
+
     {#if loading && !stats}
-        <div class="flex items-center justify-center py-12">
-            <div class="text-gray-500">Loading analytics...</div>
-        </div>
+        <p class="flex items-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />Loading analytics...</p>
     {:else}
-        <!-- Stats Summary (Compact) -->
         {#if stats}
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                <div class="flex items-center gap-1.5">
-                    <span class="text-gray-400">💬</span>
-                    <span class="font-semibold text-gray-900">{stats.total_chats}</span>
-                    <span class="text-gray-500">{$_('analytics.stats.chats')}</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <span class="text-gray-400">👥</span>
-                    <span class="font-semibold text-gray-900">{stats.unique_users}</span>
-                    <span class="text-gray-500">{$_('analytics.stats.users')}</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <span class="text-gray-400">✉️</span>
-                    <span class="font-semibold text-gray-900">{stats.total_messages}</span>
-                    <span class="text-gray-500">{$_('analytics.stats.messages')}</span>
-                </div>
-                <div class="flex items-center gap-1.5 text-gray-500">
-                    <span class="text-gray-400">⌀</span>
-                    <span class="font-medium text-gray-700">{stats.avg_messages_per_chat}</span>
-                    <span>{$_('analytics.stats.messagesPerChat')}</span>
-                </div>
+            <div class="flex items-center gap-4 rounded-xl border border-line bg-surface px-5 py-4">
+                <dl class="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4" aria-label="Chat history and usage for {assistantName}">
+                    {@render stat(stats.total_chats, $_('analytics.stats.chats'))}
+                    {@render stat(stats.unique_users, $_('analytics.stats.users'))}
+                    {@render stat(stats.total_messages, $_('analytics.stats.messages'))}
+                    {@render stat(stats.avg_messages_per_chat, $_('analytics.stats.messagesPerChat'))}
+                </dl>
+                <Button variant="ghost" iconOnly class="shrink-0 self-start" onclick={loadData} disabled={loading} title="Refresh" aria-label="Refresh">
+                    <Icon name="refresh" size={16} class={loading ? 'animate-spin' : ''} />
+                </Button>
             </div>
         {/if}
-        
-        <!-- Activity Timeline (Simple Bar Chart) - Only show if there's meaningful data -->
+
         {#if hasTimelineData}
-            <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-                <h3 class="text-sm font-medium text-gray-700 mb-3">Recent Activity (Last 14 Days)</h3>
-                <div class="flex items-end justify-between gap-1 h-24">
+            <Card title="Recent Activity (Last 14 Days)">
+                <div class="flex h-24 items-end gap-1">
                     {#each timeline as point}
-                        {@const maxChats = Math.max(...timeline.map(t => t.chat_count)) || 1}
-                        {@const height = (point.chat_count / maxChats) * 100}
-                        <div class="flex flex-col items-center flex-1 group">
-                            <div 
-                                class="w-full bg-indigo-500 hover:bg-indigo-600 rounded-t transition-all duration-300 cursor-default"
-                                style="height: {point.chat_count > 0 ? Math.max(height, 8) : 2}%"
-                                title="{point.date}: {point.chat_count} chat{point.chat_count !== 1 ? 's' : ''}, {point.message_count} message{point.message_count !== 1 ? 's' : ''}"
-                            ></div>
-                            <div class="text-xs text-gray-400 mt-1 whitespace-nowrap">
-                                {point.date.slice(-5)}
-                            </div>
-                        </div>
+                        <div
+                            class="min-w-0 flex-1 rounded-t-sm bg-accent"
+                            style="height: {point.chat_count > 0 ? Math.max((point.chat_count / maxTimelineChats) * 100, 8) : 2}%"
+                            title="{point.date}: {point.chat_count} chat{point.chat_count !== 1 ? 's' : ''}, {point.message_count} message{point.message_count !== 1 ? 's' : ''}"
+                        ></div>
                     {/each}
                 </div>
-            </div>
-        {/if}
-        
-        <!-- Filter Section - Collapsible -->
-        <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-            <!-- Filter Toggle Header -->
-            <button
-                type="button"
-                onclick={() => showFilters = !showFilters}
-                class="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition-colors"
-            >
-                <div class="flex items-center gap-2">
-                    <svg 
-                        class="w-4 h-4 text-gray-500 transition-transform {showFilters ? 'rotate-90' : ''}" 
-                        fill="none" 
-                        stroke="currentColor" 
-                        viewBox="0 0 24 24"
-                    >
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
-                    <span class="text-sm font-medium text-gray-700">
-                        {#if hasActiveFilters}
-                            Filters Active
-                        {:else}
-                            Filter Results
-                        {/if}
-                    </span>
-                    {#if hasActiveFilters}
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
-                            {(startDate ? 1 : 0) + (endDate ? 1 : 0) + (selectedUserId ? 1 : 0) + (searchContent ? 1 : 0)} active
-                        </span>
-                    {/if}
+                <div class="mt-1 flex gap-1 border-t border-line pt-1">
+                    {#each timeline as point, index}
+                        <div class="min-w-0 flex-1 text-center text-[10px] text-muted tabular-nums {index % 2 ? 'hidden sm:block' : ''}">{point.date.slice(-5)}</div>
+                    {/each}
                 </div>
-                <span class="text-xs text-gray-400">
-                    {showFilters ? 'Click to collapse' : 'Click to expand'}
-                </span>
-            </button>
-            
-            <!-- Filter Controls (Collapsible) -->
+            </Card>
+        {/if}
+
+        <div class="overflow-hidden rounded-xl border border-line bg-surface">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                <h2 class="text-sm font-bold text-ink">Chat History <span class="ml-1 font-medium text-muted tabular-nums">{totalItems}</span></h2>
+                <Button size="sm" onclick={() => showFilters = !showFilters} aria-expanded={showFilters}>
+                    <Icon name="filter" size={14} />
+                    {hasActiveFilters ? 'Filters Active' : 'Filter Results'}
+                    {#if hasActiveFilters}<Badge tone="success">{activeFilterCount} active</Badge>{/if}
+                </Button>
+            </div>
+
             {#if showFilters}
-                <div class="px-4 pb-4 pt-2 border-t border-gray-100 bg-gray-50">
-                    <!-- Content Search - Full Width on Top -->
-                    <div class="w-full mb-4">
-                        <label for="content-search" class="block text-xs font-medium text-gray-600 mb-1">
-                            Search Content
-                        </label>
+                <div class="flex flex-col gap-4 border-t border-line bg-canvas px-5 py-4">
+                    <Field id="content-search" label="Search Content" help="Use % for any characters, _ for single character">
                         <div class="flex gap-2">
-                            <input
-                                type="text"
-                                id="content-search"
-                                bind:value={searchContent}
-                                placeholder="Search in chat messages..."
-                                class="flex-1 px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
-                            />
-                            <div class="flex gap-1">
-                                <button
-                                    type="button"
-                                    onclick={() => searchContent += '%'}
-                                    title="Insert wildcard (%) - matches any characters"
-                                    class="px-2 py-1.5 text-xs bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded text-gray-700"
-                                >
-                                    %
-                                </button>
-                                <button
-                                    type="button"
-                                    onclick={() => searchContent += '_'}
-                                    title="Insert single char wildcard (_) - matches one character"
-                                    class="px-2 py-1.5 text-xs bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded text-gray-700"
-                                >
-                                _
-                                </button>
-                            </div>
+                            <input type="text" id="content-search" bind:value={searchContent} placeholder="Search in chat messages..." class="{inputClass} min-w-0 flex-1" />
+                            <Button class="font-mono" onclick={() => searchContent += '%'} title="Insert wildcard (%) - matches any characters" aria-label="Insert wildcard %">%</Button>
+                            <Button class="font-mono" onclick={() => searchContent += '_'} title="Insert single char wildcard (_) - matches one character" aria-label="Insert single character wildcard _">_</Button>
                         </div>
-                        <p class="text-xs text-gray-500 mt-1">
-                            Use % for any characters, _ for single character
-                        </p>
-                    </div>
-
-                    <!-- Other Filters -->
+                    </Field>
                     <div class="flex flex-wrap items-end gap-4">
-                        <!-- Date Range -->
-                        <div class="flex gap-2 items-end">
-                            <div>
-                                <label for="start-date" class="block text-xs font-medium text-gray-600 mb-1">
-                                    From
-                                </label>
-                                <input
-                                    type="date"
-                                    id="start-date"
-                                    bind:value={startDate}
-                                    class="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
-                                />
-                            </div>
-                            <span class="text-gray-400 pb-2">–</span>
-                            <div>
-                                <label for="end-date" class="block text-xs font-medium text-gray-600 mb-1">
-                                    To
-                                </label>
-                                <input
-                                    type="date"
-                                    id="end-date"
-                                    bind:value={endDate}
-                                    class="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- User Filter -->
+                        <Field id="start-date" label="From">
+                            <input type="date" id="start-date" bind:value={startDate} class={inputClass} />
+                        </Field>
+                        <Field id="end-date" label="To">
+                            <input type="date" id="end-date" bind:value={endDate} class={inputClass} />
+                        </Field>
                         {#if uniqueUsers.length > 0}
-                            <div>
-                                <label for="user-filter" class="block text-xs font-medium text-gray-600 mb-1">
-                                    User
-                                </label>
-                                <select
-                                    id="user-filter"
-                                    bind:value={selectedUserId}
-                                    class="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white min-w-[150px]"
-                                >
+                            <Field id="user-filter" label="User" class="min-w-40">
+                                <select id="user-filter" bind:value={selectedUserId} class={inputClass}>
                                     <option value="">All users</option>
                                     {#each uniqueUsers as user}
                                         <option value={user.id}>{user.name}</option>
                                     {/each}
                                 </select>
-                            </div>
+                            </Field>
                         {/if}
-
-                        <!-- Action Buttons -->
                         <div class="flex gap-2">
-                            <button
-                                type="button"
-                                onclick={handleFilter}
-                                class="px-4 py-1.5 bg-indigo-600 text-white rounded-md text-sm hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 transition-colors"
-                            >
-                                Apply
-                            </button>
+                            <Button variant="primary" onclick={handleFilter}>Apply</Button>
                             {#if hasActiveFilters}
-                                <button
-                                    type="button"
-                                    onclick={handleClearFilter}
-                                    class="px-4 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-md text-sm hover:bg-gray-50 transition-colors"
-                                >
-                                    Clear all
-                                </button>
+                                <Button onclick={handleClearFilter}>Clear all</Button>
                             {/if}
                         </div>
                     </div>
                 </div>
             {/if}
-        </div>
-        
-        <!-- Chats Table -->
-        <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-gray-200">
-                <h3 class="text-sm font-medium text-gray-700">Chat History</h3>
-            </div>
-            
+
             {#if chats.length === 0}
-                <div class="px-4 py-8 text-center text-gray-500">
-                    No chat conversations found for this assistant.
-                </div>
+                <EmptyState class="border-t border-line" title="No chat conversations found for this assistant." />
             {:else}
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-10">
-                                    <!-- Eye toggle column -->
-                                </th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Date
-                                </th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    User
-                                </th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Title
-                                </th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Messages
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
-                            {#each chats as chat}
-                                {@const expanded = isExpanded(chat.id)}
-                                {@const chatDetail = expandedChats[chat.id]}
-                                <!-- Main row -->
-                                <tr 
-                                    class="hover:bg-gray-50 cursor-pointer transition-colors {expanded ? 'bg-indigo-50' : ''}"
-                                    onclick={() => toggleChatExpansion(chat)}
-                                >
-                                    <td class="px-4 py-3 whitespace-nowrap text-center">
-                                        <button
-                                            type="button"
-                                            class="text-xl transition-all duration-200 hover:scale-110 {expanded ? 'text-indigo-600' : 'text-gray-400 hover:text-gray-600'}"
-                                            title={expanded ? 'Hide conversation' : 'Show conversation'}
-                                            aria-label={expanded ? 'Hide conversation' : 'Show conversation'}
-                                        >
-                                            {#if expanded}
-                                                <!-- Open eye - conversation visible -->
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                                </svg>
-                                            {:else}
-                                                <!-- Closed eye - conversation hidden -->
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                                                </svg>
-                                            {/if}
-                                        </button>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                        {formatShortDate(chat.created_at)}
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                                        {chat.user_name || 'Anonymous'}
-                                    </td>
-                                    <td class="px-4 py-3 text-sm text-gray-900 max-w-xs truncate">
-                                        {chat.title || 'Untitled Chat'}
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                        {chat.message_count}
-                                    </td>
-                                </tr>
-                                
-                                <!-- Expandable content row -->
-                                {#if expanded}
-                                    <tr class="bg-slate-50">
-                                        <td colspan="5" class="p-0">
-                                            <div class="border-l-4 border-indigo-400 mx-4 my-3">
-                                                <!-- Chat header in expanded view -->
-                                                <div class="px-4 py-2 bg-gradient-to-r from-slate-100 to-transparent border-b border-slate-200">
-                                                    <div class="flex items-center justify-between">
-                                                        <div class="flex items-center gap-3">
-                                                            <span class="text-lg">💬</span>
-                                                            <div>
-                                                                <span class="font-medium text-gray-800">{chat.title || 'Chat Conversation'}</span>
-                                                                <span class="text-sm text-gray-500 ml-2">
-                                                                    {chat.user_name || 'User'} • {formatDate(chat.created_at)}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                        <button
-                                                            type="button"
-                                                            onclick={(e) => { e.stopPropagation(); toggleChatExpansion(chat); }}
-                                                            class="text-gray-400 hover:text-gray-600 p-1 rounded hover:bg-slate-200 transition-colors"
-                                                            title="Hide conversation"
-                                                        >
-                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
-                                                            </svg>
-                                                        </button>
+                <ul class="border-t border-line">
+                    {#each chats as chat}
+                        {@const expanded = isExpanded(chat.id)}
+                        {@const chatDetail = expandedChats[chat.id]}
+                        <li class="border-b border-line last:border-b-0">
+                            <button
+                                type="button"
+                                class="flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-left hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                                aria-expanded={expanded}
+                                title={expanded ? 'Hide conversation' : 'Show conversation'}
+                                onclick={() => toggleChatExpansion(chat)}
+                            >
+                                <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={16} class="text-muted" />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm font-semibold text-ink">{chat.title || 'Untitled Chat'}</span>
+                                    <span class="block truncate text-sm text-muted">{chat.user_name || 'Anonymous'} · <span class="tabular-nums">{formatShortDate(chat.created_at)}</span></span>
+                                </span>
+                                <span class="shrink-0 text-sm text-muted tabular-nums" title="Messages">{chat.message_count} <span class="hidden sm:inline">messages</span></span>
+                            </button>
+                            {#if expanded}
+                                <div class="flex max-h-96 flex-col gap-3 overflow-y-auto border-t border-line bg-canvas px-5 py-4">
+                                    {#if chatDetail?.loading}
+                                        <p class="flex items-center gap-2 text-sm text-muted" role="status"><Spinner />Loading conversation...</p>
+                                    {:else if chatDetail?.error}
+                                        <Alert tone="danger">{chatDetail.error}</Alert>
+                                    {:else if chatDetail?.messages && chatDetail.messages.length > 0}
+                                        {#each chatDetail.messages as message}
+                                            <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
+                                                <div class="max-w-[85%] min-w-0 rounded-xl px-3.5 py-2 {message.role === 'user' ? 'bg-accent text-accent-ink' : 'border border-line bg-surface text-ink'}">
+                                                    <div class="mb-0.5 text-xs opacity-75">
+                                                        {message.role === 'user' ? 'User' : 'Assistant'}{#if message.timestamp}<span class="tabular-nums"> · {formatDate(message.timestamp)}</span>{/if}
+                                                    </div>
+                                                    <div class="text-sm leading-relaxed break-words whitespace-pre-wrap">
+                                                        {@html renderMarkdownWithMath(message.content)}
                                                     </div>
                                                 </div>
-                                                
-                                                <!-- Messages scrollable container -->
-                                                <div class="max-h-80 overflow-y-auto px-4 py-3 space-y-3 bg-white">
-                                                    {#if chatDetail?.loading}
-                                                        <div class="flex items-center justify-center py-6">
-                                                            <div class="flex items-center gap-2 text-gray-500">
-                                                                <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                                                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                                </svg>
-                                                                <span>Loading conversation...</span>
-                                                            </div>
-                                                        </div>
-                                                    {:else if chatDetail?.error}
-                                                        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
-                                                            {chatDetail.error}
-                                                        </div>
-                                                    {:else if chatDetail?.messages && chatDetail.messages.length > 0}
-                                                        {#each chatDetail.messages as message}
-                                                            <div class="flex {message.role === 'user' ? 'justify-end' : 'justify-start'}">
-                                                                <div class="max-w-[85%] {message.role === 'user' 
-                                                                    ? 'bg-indigo-600 text-white rounded-2xl rounded-br-md' 
-                                                                    : 'bg-gray-100 text-gray-900 rounded-2xl rounded-bl-md'} px-4 py-2.5 shadow-sm">
-                                                                    <div class="text-xs {message.role === 'user' ? 'text-indigo-200' : 'text-gray-500'} mb-1 flex items-center gap-1">
-                                                                        {#if message.role === 'user'}
-                                                                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                                                                                <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
-                                                                            </svg>
-                                                                            <span>User</span>
-                                                                        {:else}
-                                                                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                                                                                <path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z" />
-                                                                                <path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z" />
-                                                                            </svg>
-                                                                            <span>Assistant</span>
-                                                                        {/if}
-                                                                        {#if message.timestamp}
-                                                                            <span class="ml-1 opacity-75">• {formatDate(message.timestamp)}</span>
-                                                                        {/if}
-                                                                    </div>
-                                                                    <div class="text-sm whitespace-pre-wrap break-words leading-relaxed">
-                                                                        {@html renderMarkdownWithMath(message.content)}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        {/each}
-                                                    {:else}
-                                                        <div class="text-center text-gray-500 py-6 text-sm">
-                                                            No messages in this conversation.
-                                                        </div>
-                                                    {/if}
-                                                </div>
                                             </div>
-                                        </td>
-                                    </tr>
-                                {/if}
-                            {/each}
-                        </tbody>
-                    </table>
-                </div>
-                
-                <!-- Pagination -->
-                <Pagination
-                    {currentPage}
-                    {totalPages}
-                    {totalItems}
-                    {itemsPerPage}
-                    on:pageChange={handlePageChange}
-                    on:itemsPerPageChange={handleItemsPerPageChange}
-                />
+                                        {/each}
+                                    {:else}
+                                        <p class="text-sm text-muted">No messages in this conversation.</p>
+                                    {/if}
+                                </div>
+                            {/if}
+                        </li>
+                    {/each}
+                </ul>
             {/if}
         </div>
+
+        {#if chats.length > 0}
+            <Pagination
+                {currentPage}
+                {totalPages}
+                {totalItems}
+                {itemsPerPage}
+                on:pageChange={handlePageChange}
+                on:itemsPerPageChange={handleItemsPerPageChange}
+            />
+        {/if}
     {/if}
 </div>
-
-
-
-

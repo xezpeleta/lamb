@@ -41,15 +41,9 @@
 
 <svelte:window onfocus={check} />
 {#if reminder}
-    <section class="reminder" aria-label="LAMB LEGATUS reminder" data-aac-reminder="lms-origin">
-        <strong>{labels[0]}</strong>
-        <p>{labels[1]}</p>
-        <a href={`${base}${reminder.settings_path}`} data-sveltekit-reload onclick={() => { if ($sidebarMobile) sidebarOpen.set(false); }}>{labels[2]}</a>
+    <section class="mx-3 my-2 flex shrink-0 flex-col items-start gap-1 rounded-lg border border-line bg-sunken p-3 text-sm text-ink" aria-label="LAMB LEGATUS reminder" data-aac-reminder="lms-origin">
+        <strong class="font-semibold">{labels[0]}</strong>
+        <p class="text-xs leading-relaxed text-muted">{labels[1]}</p>
+        <a class="mt-1 text-sm font-semibold text-ai underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai" href={`${base}${reminder.settings_path}`} data-sveltekit-reload onclick={() => { if ($sidebarMobile) sidebarOpen.set(false); }}>{labels[2]}</a>
     </section>
 {/if}
-
-<style>
-    .reminder { flex-shrink: 0; margin: 8px 12px; padding: 12px; border: 1px solid #c6d6e5; border-radius: 8px; background: #f4f8fb; color: #173f64; font-size: 13px; line-height: 1.5; }
-    p { margin: 4px 0 8px; }
-    a { font-weight: 600; text-decoration: underline; }
-</style>

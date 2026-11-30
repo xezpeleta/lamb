@@ -6,6 +6,7 @@
 	} from '$lib/services/testService';
 	import { _ } from 'svelte-i18n';
 	import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
+	import { Alert, Badge, Button, Dialog, EmptyState, Field, Icon, Menu, Segmented, Spinner, inputClass } from '$lib/ui';
     import { locale } from 'svelte-i18n';
     import { executionText } from '$lib/utils/aacExecutionText';
     const evaluationLabels = $derived(executionText($locale));
@@ -160,232 +161,191 @@
 		expandedRunId = expandedRunId === runId ? null : runId;
 	}
 
+	/** @type {Record<string, { label: string, tone: 'neutral' | 'warn' }>} */
 	const TYPE_BADGES = {
-		single_turn: { label: 'Normal', color: 'bg-blue-100 text-blue-700' },
-		multi_turn: { label: 'Multi', color: 'bg-purple-100 text-purple-700' },
-		adversarial: { label: 'Adversarial', color: 'bg-red-100 text-red-700' },
+		single_turn: { label: 'Normal', tone: 'neutral' },
+		multi_turn: { label: 'Multi', tone: 'neutral' },
+		adversarial: { label: 'Adversarial', tone: 'warn' },
 	};
 
+	/** @type {Record<string, { label: string, tone: 'success' | 'danger' | 'warn' }>} */
 	const VERDICT_BADGES = {
-		good: { label: '👍 Good', color: 'bg-green-100 text-green-700' },
-		bad: { label: '👎 Bad', color: 'bg-red-100 text-red-700' },
-		mixed: { label: '🤔 Mixed', color: 'bg-yellow-100 text-yellow-700' },
+		good: { label: 'Good', tone: 'success' },
+		bad: { label: 'Bad', tone: 'danger' },
+		mixed: { label: 'Mixed', tone: 'warn' },
 	};
+
+	function closeEvaluation() {
+		evaluatingRunId = null;
+		evalVerdict = '';
+		evalNotes = '';
+	}
+
+	/** @param {any} scenario @param {string} action */
+	function runScenarioAction(scenario, action) {
+		if (action === 'debug') handleRunSingle(scenario.id, true);
+		else if (action === 'delete') handleDeleteScenario(scenario.id);
+	}
 </script>
 {#if !loading && !error}<span hidden data-aac-resource="assistant" data-aac-id={assistantId} data-aac-tab="tests"></span>{/if}
 
-
-<div class="px-6 py-4 space-y-6">
+<div class="flex flex-col gap-5">
 	{#if error}
-		<div class="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded text-sm">
+		<Alert tone="danger">
 			{error}
-			<button class="ml-2 underline" onclick={() => error = ''}>dismiss</button>
-		</div>
+			{#snippet actions()}<Button size="sm" onclick={() => error = ''}>dismiss</Button>{/snippet}
+		</Alert>
 	{/if}
 
 	{#if loading}
-		<p class="text-gray-500">Loading tests...</p>
+		<p class="flex items-center gap-2 py-6 text-sm text-muted" role="status"><Spinner />Loading tests...</p>
 	{:else}
-		<!-- Scenarios Section -->
-		<div>
-			<div class="flex items-center justify-between mb-3">
-				<h3 class="text-lg font-semibold text-gray-800">
-					{$_('assistantTestCases.title')} ({scenarios.length})
-				</h3>
-				<div class="flex gap-2">
-					<button
-						onclick={() => showAddForm = !showAddForm}
-						class="px-3 py-1.5 text-sm font-medium rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
-					>
-						+ {$_('assistantTestCases.add')}
-					</button>
-				</div>
+		<section class="overflow-hidden rounded-xl border border-line bg-surface">
+			<div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+				<h2 class="text-sm font-bold text-ink">
+					{$_('assistantTestCases.title')} <span class="ml-1 font-medium text-muted tabular-nums">({scenarios.length})</span>
+				</h2>
+				<Button size="sm" onclick={() => showAddForm = !showAddForm} aria-expanded={showAddForm}>
+					<Icon name="plus" size={14} />{$_('assistantTestCases.add')}
+				</Button>
 			</div>
 
 			{#if showAddForm}
-				<div data-aac-edit-form class="bg-gray-50 border rounded-lg p-4 mb-4 space-y-3">
-					<input bind:value={newTitle} placeholder="Title (e.g., 'Basic question about topic')"
-						class="w-full px-3 py-2 border rounded text-sm" />
-					<textarea bind:value={newMessage} placeholder="Student message / test prompt"
-						rows="2" class="w-full px-3 py-2 border rounded text-sm"></textarea>
-					<div class="flex gap-3">
-						<select bind:value={newType} class="px-3 py-2 border rounded text-sm">
-							<option value="single_turn">Normal</option>
-							<option value="multi_turn">Multi-turn</option>
-							<option value="adversarial">Adversarial</option>
-						</select>
-						<input bind:value={newExpected} placeholder="Expected behavior (optional)"
-							class="flex-1 px-3 py-2 border rounded text-sm" />
+				<div data-aac-edit-form class="flex flex-col gap-3 border-t border-line bg-canvas px-5 py-4">
+					<Field id="test-case-title" label="Title">
+						<input id="test-case-title" bind:value={newTitle} placeholder="Title (e.g., 'Basic question about topic')" class={inputClass} />
+					</Field>
+					<Field id="test-case-message" label="Student message / test prompt">
+						<textarea id="test-case-message" bind:value={newMessage} placeholder="Student message / test prompt" rows="2" class={inputClass}></textarea>
+					</Field>
+					<div class="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+						<Field id="test-case-type" label="Type">
+							<select id="test-case-type" bind:value={newType} class={inputClass}>
+								<option value="single_turn">Normal</option>
+								<option value="multi_turn">Multi-turn</option>
+								<option value="adversarial">Adversarial</option>
+							</select>
+						</Field>
+						<Field id="test-case-expected" label="Expected behavior (optional)">
+							<input id="test-case-expected" bind:value={newExpected} placeholder="Expected behavior (optional)" class={inputClass} />
+						</Field>
 					</div>
 					<div class="flex gap-2">
-						<button onclick={handleAddScenario}
-							class="px-3 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700">
-							Add
-						</button>
-						<button onclick={() => showAddForm = false}
-							class="px-3 py-1.5 text-sm rounded bg-gray-200 hover:bg-gray-300">
-							Cancel
-						</button>
+						<Button onclick={handleAddScenario} disabled={!newTitle.trim() || !newMessage.trim()}>Add</Button>
+						<Button variant="ghost" onclick={() => showAddForm = false}>Cancel</Button>
 					</div>
 				</div>
 			{/if}
 
 			{#if scenarios.length === 0}
-				<p class="text-gray-400 text-sm italic">{$_('assistantTestCases.empty')}</p>
+				<EmptyState class="border-t border-line" title={$_('assistantTestCases.empty')} />
 			{:else}
-				<div class="border rounded-lg overflow-hidden">
-					<table class="w-full text-sm">
-						<thead class="bg-gray-50">
-							<tr>
-								<th class="px-4 py-2 text-left text-gray-600 font-medium">Title</th>
-								<th class="px-4 py-2 text-left text-gray-600 font-medium">Type</th>
-								<th class="px-4 py-2 text-left text-gray-600 font-medium">Message</th>
-								<th class="px-4 py-2 text-right text-gray-600 font-medium">Actions</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each scenarios as s}
-								<tr class="border-t hover:bg-gray-50">
-									<td class="px-4 py-2 font-medium">{s.title}</td>
-									<td class="px-4 py-2">
-										<span class="px-2 py-0.5 rounded text-xs {(TYPE_BADGES[s.scenario_type] || TYPE_BADGES.single_turn).color}">{(TYPE_BADGES[s.scenario_type] || TYPE_BADGES.single_turn).label}</span>
-									</td>
-									<td class="px-4 py-2 text-gray-500 truncate max-w-[300px]">
-										{s.messages?.[0]?.content || ''}
-									</td>
-									<td class="px-4 py-2 text-right">
-										<button onclick={() => handleRunSingle(s.id, false)}
-											disabled={running}
-											class="text-xs text-blue-600 hover:underline disabled:opacity-50 mr-2"
-											title="Run with real LLM">▶ Run</button>
-										<button onclick={() => handleRunSingle(s.id, true)}
-											disabled={running}
-											class="text-xs text-purple-600 hover:underline disabled:opacity-50 mr-2"
-											title="Debug bypass (zero tokens)">🔍 Debug</button>
-										<button onclick={() => handleDeleteScenario(s.id)}
-											class="text-xs text-red-500 hover:underline">✕</button>
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-
-				<div class="flex gap-2 mt-3">
-					<button onclick={() => handleRunAll(false)}
-						disabled={running || scenarios.length === 0}
-						class="px-3 py-1.5 text-sm font-medium rounded-md bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 disabled:opacity-50">
-						{running ? '⏳ Running...' : '▶ Run All'}
-					</button>
-					<button onclick={() => handleRunAll(true)}
-						disabled={running || scenarios.length === 0}
-						class="px-3 py-1.5 text-sm font-medium rounded-md bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 disabled:opacity-50">
-						{running ? '⏳ Running...' : '🔍 Debug All (bypass)'}
-					</button>
-					<button onclick={() => onLaunchSkill('test-and-evaluate')}
-						class="px-3 py-1.5 text-sm font-medium rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
-						🤖 Test & Evaluate with Agent
-					</button>
+				<ul class="border-t border-line">
+					{#each scenarios as s}
+						{@const type = TYPE_BADGES[s.scenario_type] || TYPE_BADGES.single_turn}
+						<li class="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0">
+							<div class="min-w-0 flex-1">
+								<div class="truncate text-sm font-semibold text-ink">{s.title}</div>
+								<p class="truncate text-sm text-muted">{s.messages?.[0]?.content || ''}</p>
+							</div>
+							<Badge tone={type.tone} class="hidden sm:inline-flex">{type.label}</Badge>
+							<Button size="sm" onclick={() => handleRunSingle(s.id, false)} disabled={running} title="Run with real LLM"><Icon name="play" size={13} />Run</Button>
+							<Menu
+								class="shrink-0"
+								label="Actions"
+								items={[
+									{ id: 'debug', label: 'Debug', disabled: running },
+									{ id: 'delete', label: $_('assistantTestCases.delete'), danger: true, separatorBefore: true }
+								]}
+								onselect={(action) => runScenarioAction(s, action)}
+							/>
+						</li>
+					{/each}
+				</ul>
+				<div class="flex flex-wrap gap-2 border-t border-line px-5 py-3">
+					<Button variant="primary" onclick={() => handleRunAll(false)} disabled={running || scenarios.length === 0}>
+						{#if running}<Spinner />Running...{:else}<Icon name="play" size={14} />Run All{/if}
+					</Button>
+					<Button onclick={() => handleRunAll(true)} disabled={running || scenarios.length === 0} title="Debug bypass (zero tokens)">
+						{running ? 'Running...' : 'Debug All (bypass)'}
+					</Button>
+					<Button variant="ai" onclick={() => onLaunchSkill('test-and-evaluate')}>
+						<Icon name="spark" size={15} />Test & Evaluate with Agent
+					</Button>
 				</div>
 			{/if}
-		</div>
+		</section>
 
-		<!-- Test Runs Section -->
 		{#if runs.length > 0}
-			<div>
-				<h3 class="text-lg font-semibold text-gray-800 mb-3">
-					Test Runs ({runs.length})
-				</h3>
-				<div class="space-y-2">
+			<section class="overflow-hidden rounded-xl border border-line bg-surface">
+				<h2 class="px-5 py-3 text-sm font-bold text-ink">
+					Test Runs <span class="ml-1 font-medium text-muted tabular-nums">({runs.length})</span>
+				</h2>
+				<ul class="border-t border-line">
 					{#each runs as run}
 						{@const evalResult = getEvalForRun(run.id)}
-						<div class="border rounded-lg overflow-hidden">
-							<div class="flex items-center justify-between px-4 py-2 bg-gray-50 cursor-pointer hover:bg-gray-100"
-								role="button" tabindex="0"
-								onclick={() => toggleRunDetail(run.id)}
-								onkeydown={(e) => { if (e.key === 'Enter') toggleRunDetail(run.id); }}>
-								<div class="flex items-center gap-3 text-sm">
-									<span class="font-medium">{getScenarioTitle(run.scenario_id)}</span>
-									<span class="text-gray-400">{run.model_used}</span>
-									<span class="text-gray-400">{run.token_usage?.total_tokens || 0} tok</span>
-									<span class="text-gray-400">{Math.round(run.elapsed_ms || 0)}ms</span>
-									{#if evalResult}
-										{@const vb = VERDICT_BADGES[evalResult.verdict] || {}}
-										<span class="px-2 py-0.5 rounded text-xs {vb.color}">{vb.label}</span>
-                                        <span class="text-xs">{evalResult.evaluator === 'legatus' ? evaluationLabels.legatus : evaluationLabels.human}</span>
-									{/if}
-								</div>
-								<div class="flex items-center gap-2">
-									{#if !evalResult}
-										<button onclick={(e) => { e.stopPropagation(); evaluatingRunId = run.id; }}
-											class="text-xs text-blue-600 hover:underline">
-											Evaluate
-										</button>
-									{/if}
-									<span class="text-gray-400 text-xs">{expandedRunId === run.id ? '▼' : '▶'}</span>
-								</div>
+						<li class="border-b border-line last:border-b-0">
+							<div class="flex items-center gap-2 pr-5 hover:bg-canvas">
+								<button
+									type="button"
+									class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+									aria-expanded={expandedRunId === run.id}
+									onclick={() => toggleRunDetail(run.id)}
+								>
+									<Icon name={expandedRunId === run.id ? 'chevronDown' : 'chevronRight'} size={16} class="text-muted" />
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-sm font-semibold text-ink">{getScenarioTitle(run.scenario_id)}</span>
+										<span class="block truncate text-xs text-muted tabular-nums">{run.model_used} · {run.token_usage?.total_tokens || 0} tok · {Math.round(run.elapsed_ms || 0)}ms</span>
+									</span>
+								</button>
+								{#if evalResult}
+									{@const vb = VERDICT_BADGES[evalResult.verdict]}
+									{#if vb}<Badge tone={vb.tone}>{vb.label}</Badge>{/if}
+									<span class="hidden text-xs sm:inline {evalResult.evaluator === 'legatus' ? 'text-ai' : 'text-muted'}">{evalResult.evaluator === 'legatus' ? evaluationLabels.legatus : evaluationLabels.human}</span>
+								{:else}
+									<Button size="sm" onclick={() => { evaluatingRunId = run.id; }}>Evaluate</Button>
+								{/if}
 							</div>
 
 							{#if expandedRunId === run.id}
-								<div class="px-4 py-3 text-sm border-t bg-white space-y-2">
+								<div class="flex flex-col gap-3 border-t border-line bg-canvas px-5 py-4 text-sm">
 									<div>
-										<span class="font-medium text-gray-600">Input:</span>
-										<div class="mt-1 p-2 bg-blue-50 rounded text-gray-700 font-mono text-xs whitespace-pre-wrap">
-											{run.input_messages?.map(m => `[${m.role}] ${m.content}`).join('\n') || ''}
-										</div>
+										<div class="text-xs font-semibold text-muted">Input:</div>
+										<div class="mt-1 rounded-lg border border-line bg-surface p-2.5 font-mono text-xs whitespace-pre-wrap text-ink">{run.input_messages?.map((/** @type {any} */ m) => `[${m.role}] ${m.content}`).join('\n') || ''}</div>
 									</div>
 									<div>
-										<span class="font-medium text-gray-600">Response:</span>
-										<div class="mt-1 p-2 bg-green-50 rounded text-gray-700 text-xs whitespace-pre-wrap max-h-[300px] overflow-y-auto">
-											{run.response || '(no response)'}
-										</div>
+										<div class="text-xs font-semibold text-muted">Response:</div>
+										<div class="mt-1 max-h-72 overflow-y-auto rounded-lg border border-line bg-surface p-2.5 text-sm whitespace-pre-wrap text-ink">{run.response || '(no response)'}</div>
 									</div>
 									{#if evalResult?.notes}
-										<div class="text-xs text-gray-500">
-											Notes: {evalResult.notes}
-										</div>
+										<p class="text-xs text-muted">Notes: {evalResult.notes}</p>
 									{/if}
 								</div>
 							{/if}
-						</div>
+						</li>
 					{/each}
-				</div>
-			</div>
-		{/if}
-
-		<!-- Evaluation Modal -->
-		{#if evaluatingRunId}
-			<dialog open class="fixed inset-0 z-50 bg-transparent m-0 p-0 w-full h-full max-w-none max-h-none">
-				<div class="fixed inset-0 bg-black/30 flex items-center justify-center">
-					<form method="dialog" class="bg-white rounded-lg p-6 w-96 shadow-xl space-y-3"
-						onsubmit={(e) => { e.preventDefault(); handleEvaluate(); }}>
-						<h3 class="text-lg font-semibold">Evaluate Test Run</h3>
-						<div class="flex gap-2">
-							{#each ['good', 'bad', 'mixed'] as v}
-								{@const vb = VERDICT_BADGES[v]}
-								<button type="button"
-									onclick={() => evalVerdict = v}
-									class="flex-1 px-3 py-2 rounded border text-sm {evalVerdict === v ? 'ring-2 ring-blue-400' : ''} {vb.color}">
-									{vb.label}
-								</button>
-							{/each}
-						</div>
-						<textarea bind:value={evalNotes} placeholder="Notes (optional)"
-							rows="2" class="w-full px-3 py-2 border rounded text-sm"></textarea>
-						<div class="flex gap-2 justify-end">
-							<button type="button" onclick={() => { evaluatingRunId = null; evalVerdict = ''; evalNotes = ''; }}
-								class="px-3 py-1.5 text-sm rounded bg-gray-200 hover:bg-gray-300">Cancel</button>
-							<button type="submit" disabled={!evalVerdict}
-								class="px-3 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
-								Submit
-							</button>
-						</div>
-					</form>
-				</div>
-			</dialog>
+				</ul>
+			</section>
 		{/if}
 	{/if}
 </div>
+
+<Dialog open={!!evaluatingRunId} title="Evaluate Test Run" onclose={closeEvaluation} size="sm" id="evaluate-run">
+	<form id="evaluate-run-form" class="flex flex-col gap-3" onsubmit={(e) => { e.preventDefault(); handleEvaluate(); }}>
+		<Segmented
+			class="self-start"
+			label="Verdict"
+			options={['good', 'bad', 'mixed'].map((v) => ({ id: v, label: VERDICT_BADGES[v].label }))}
+			value={evalVerdict}
+			onchange={(v) => (evalVerdict = v)}
+		/>
+		<textarea bind:value={evalNotes} aria-label="Notes (optional)" placeholder="Notes (optional)" rows="3" class={inputClass}></textarea>
+	</form>
+	{#snippet footer()}
+		<Button onclick={closeEvaluation}>Cancel</Button>
+		<Button variant="primary" type="submit" form="evaluate-run-form" disabled={!evalVerdict}>Submit</Button>
+	{/snippet}
+</Dialog>
 
 <!-- Delete Scenario Confirmation Modal -->
 <ConfirmationModal

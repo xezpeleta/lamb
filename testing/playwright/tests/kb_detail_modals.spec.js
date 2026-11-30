@@ -231,9 +231,7 @@ test.describe.serial("Knowledge Base Detail Modals", () => {
     // Find and delete our test KB
     const kbRow = page.locator("tr").filter({ hasText: kbName });
     if ((await kbRow.count()) > 0) {
-      const deleteButton = kbRow.locator("button.text-red-600", {
-        hasText: /delete/i,
-      });
+      const deleteButton = kbRow.getByRole("button", { name: "Delete" });
       await deleteButton.click();
 
       const modal = page.getByRole("dialog");

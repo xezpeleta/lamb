@@ -1,7 +1,8 @@
 <script>
   import { onMount } from 'svelte';
   import { _, locale } from '$lib/i18n';
-  import { user } from '$lib/stores/userStore';
+  import { base } from '$app/paths';
+  import { afterNavigate } from '$app/navigation';
   import {
     currentTab,
     currentTemplates,
@@ -30,6 +31,7 @@
   import ConfirmationModal from '$lib/components/modals/ConfirmationModal.svelte';
   import { processListData } from '$lib/utils/listHelpers';
   import { getAssistants } from '$lib/services/assistantService';
+  import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Icon, Menu, PageHeader, Spinner, Tabs, inputClass } from '$lib/ui';
   
   // View state
   let view = $state('list'); // 'list' | 'create' | 'edit' | 'view'
@@ -109,15 +111,7 @@
       await loadAllSharedTemplates();
     }
   }
-  
-  function handleMyTabClick() {
-    handleTabSwitch('my');
-  }
-  
-  function handleSharedTabClick() {
-    handleTabSwitch('shared');
-  }
-  
+      
   // Filter/Sort/Pagination event handlers
   function handleSearchChange(event) {
     searchTerm = event.detail.value;
@@ -194,31 +188,7 @@
     view = 'edit';
   }
   
-  // Event handler that finds template by ID from event
-  function handleEditClick(event) {
-    const templateId = parseInt(event.currentTarget.dataset.templateId);
-    const template = $currentTemplates.find(t => t.id === templateId);
-    if (template) handleEdit(template);
-  }
-  
-  function handleToggleSharingClick(event) {
-    const templateId = parseInt(event.currentTarget.dataset.templateId);
-    const template = $currentTemplates.find(t => t.id === templateId);
-    if (template) handleToggleSharing(template);
-  }
-  
-  function handleDeleteRequestClick(event) {
-    const templateId = parseInt(event.currentTarget.dataset.templateId);
-    const template = $currentTemplates.find(t => t.id === templateId);
-    if (template) handleDeleteRequest(template);
-  }
-  
-  function handleDuplicateClick(event) {
-    const templateId = parseInt(event.currentTarget.dataset.templateId);
-    const template = $currentTemplates.find(t => t.id === templateId);
-    if (template) handleDuplicate(template);
-  }
-  
+  // Event handler that finds template by ID from event        
   function handleSelectionChange(event) {
     const templateId = parseInt(event.currentTarget.dataset.templateId);
     toggleTemplateSelection(templateId);
@@ -322,441 +292,301 @@
       // Error is handled by store
     }
   }
+
+  /** @param {string} key @param {string} fallback */
+  const t = (key, fallback) => ($locale ? $_(key, { default: fallback }) : fallback);
+
+  // The breadcrumb links back to this same page: a navigation to it returns to the list
+  afterNavigate(() => {
+    view = 'list';
+    editingTemplate = null;
+  });
+
+  let allCount = $derived($currentTab === 'my' ? $userTemplates.length : $sharedTemplates.length);
+  let formTitle = $derived(
+    view === 'view'
+      ? t('promptTemplates.viewTemplate', 'View Template')
+      : editingTemplate
+        ? t('promptTemplates.editTemplate', 'Edit Template')
+        : t('promptTemplates.createTemplate', 'Create Template')
+  );
+
+  /** @param {any} template */
+  function rowActions(template) {
+    const duplicate = { id: 'duplicate', label: t('common.duplicate', 'Duplicate') };
+    if (!template.is_owner) return [duplicate];
+    return [
+      { id: 'edit', label: t('common.edit', 'Edit') },
+      duplicate,
+      { id: 'share', label: template.is_shared ? 'Unshare' : 'Share' },
+      { id: 'delete', label: t('common.delete', 'Delete'), danger: true, separatorBefore: true }
+    ];
+  }
+
+  /** @param {any} template @param {string} action */
+  function runAction(template, action) {
+    if (action === 'edit') handleEdit(template);
+    else if (action === 'duplicate') handleDuplicate(template);
+    else if (action === 'share') handleToggleSharing(template);
+    else if (action === 'delete') handleDeleteRequest(template);
+  }
 </script>
 
-<!-- Content Only - No page wrapper or header navigation -->
-<div class="w-full">
-  
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
   {#if view === 'list'}
-  
-  <!-- Error Message -->
-  {#if $templateError}
-    <div class="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded relative">
-      <span class="block sm:inline">{$templateError}</span>
-    </div>
-  {/if}
-  
-    <!-- List View -->
-    <div class="bg-white shadow rounded-lg">
-      <!-- Tabs and Actions -->
-      <div class="border-b border-gray-200">
-        <div class="flex justify-between items-center px-6 py-4">
-          <div class="flex space-x-4">
-            <button
-              onclick={handleMyTabClick}
-              class="px-4 py-2 text-sm font-medium rounded-md {$currentTab === 'my' ? 'bg-brand text-white' : 'text-gray-600 hover:text-gray-900'}"
-            >
-              {$locale ? $_('promptTemplates.myTemplates', { default: 'My Templates' }) : 'My Templates'}
-              {#if $currentTab === 'my'}
-                <span class="ml-2 bg-white bg-opacity-30 text-white py-0.5 px-2 rounded-full text-xs">
-                  {$currentTotal}
-                </span>
-              {/if}
-            </button>
-            <button
-              onclick={handleSharedTabClick}
-              class="px-4 py-2 text-sm font-medium rounded-md {$currentTab === 'shared' ? 'bg-brand text-white' : 'text-gray-600 hover:text-gray-900'}"
-            >
-              {$locale ? $_('promptTemplates.sharedTemplates', { default: 'Shared Templates' }) : 'Shared Templates'}
-              {#if $currentTab === 'shared'}
-                <span class="ml-2 bg-white bg-opacity-30 text-white py-0.5 px-2 rounded-full text-xs">
-                  {$currentTotal}
-                </span>
-              {/if}
-            </button>
-          </div>
-          
-          <div class="flex space-x-2">
-            {#if $selectedTemplateIds.length > 0}
-              <button
-                onclick={handleExport}
-                class="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-md"
-              >
-                {$locale ? $_('promptTemplates.export', { default: 'Export' }) : 'Export'} ({$selectedTemplateIds.length})
-              </button>
-              <button
-                onclick={clearSelection}
-                class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-md"
-              >
-                {$locale ? $_('common.clearSelection', { default: 'Clear' }) : 'Clear'}
-              </button>
-            {/if}
-            {#if $currentTab === 'my'}
-              <button
-                onclick={handleCreate}
-                class="px-4 py-2 text-sm font-medium text-white bg-brand hover:bg-brand-hover rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-              >
-                + {$locale ? $_('promptTemplates.createNew', { default: 'New Template' }) : 'New Template'}
-              </button>
-            {/if}
-          </div>
+    <PageHeader
+      title={t('promptTemplates.title', 'Prompt Templates')}
+      description={t('promptTemplates.description', 'Create and manage reusable prompt templates for your assistants')}
+    >
+      {#snippet actions()}
+        {#if $currentTab === 'my'}
+          <Button variant="primary" onclick={handleCreate}><Icon name="plus" />{t('promptTemplates.createNew', 'New Template')}</Button>
+        {/if}
+      {/snippet}
+    </PageHeader>
+
+    {#if $templateError}<Alert tone="danger">{$templateError}</Alert>{/if}
+
+    <Tabs
+      label={t('promptTemplates.title', 'Prompt Templates')}
+      tabs={[
+        { id: 'my', label: t('promptTemplates.myTemplates', 'My Templates') },
+        { id: 'shared', label: t('promptTemplates.sharedTemplates', 'Shared Templates') }
+      ]}
+      value={$currentTab}
+      onchange={handleTabSwitch}
+    />
+
+    {#if $currentTab === 'shared'}
+      <Alert>
+        {t('promptTemplates.sharedTabInfo', 'Note: Templates you own will not appear in this list, even if they are shared. Your own shared templates can be found in the "My Templates" tab.')}
+      </Alert>
+    {/if}
+
+    <FilterBar
+      searchPlaceholder={t('promptTemplates.searchPlaceholder', 'Search templates...')}
+      searchValue={searchTerm}
+      filters={[]}
+      filterValues={{}}
+      sortOptions={[
+        { value: 'name', label: t('common.sortByName', 'Name') },
+        { value: 'updated_at', label: t('common.sortByUpdated', 'Last Modified') },
+        { value: 'created_at', label: t('common.sortByCreated', 'Created Date') }
+      ]}
+      {sortBy}
+      {sortOrder}
+      on:searchChange={handleSearchChange}
+      on:sortChange={handleSortChange}
+      on:clearFilters={handleClearFilters}
+    />
+
+    {#if $selectedTemplateIds.length > 0}
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sunken px-4 py-2" role="status">
+        <p class="text-sm font-semibold text-ink tabular-nums">
+          {$selectedTemplateIds.length} {t('promptTemplates.selected', 'selected')}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <Button size="sm" onclick={handleExport}>
+            <Icon name="download" size={14} />{t('promptTemplates.export', 'Export')} ({$selectedTemplateIds.length})
+          </Button>
+          <Button variant="ghost" size="sm" onclick={clearSelection}>{t('common.clearSelection', 'Clear')}</Button>
         </div>
       </div>
+    {/if}
 
-      <!-- Info message for shared tab -->
-      {#if $currentTab === 'shared'}
-        <div class="mx-6 mt-4 mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
-          <div class="flex">
-            <div class="flex-shrink-0">
-              <svg class="h-5 w-5 text-blue-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-              </svg>
-            </div>
-            <div class="ml-3">
-              <p class="text-sm text-blue-700">
-                {$locale ? $_('promptTemplates.sharedTabInfo', { default: 'Note: Templates you own will not appear in this list, even if they are shared. Your own shared templates can be found in the "My Templates" tab.' }) : 'Note: Templates you own will not appear in this list, even if they are shared. Your own shared templates can be found in the "My Templates" tab.'}
-              </p>
-            </div>
-          </div>
-        </div>
-      {/if}
-
-      <!-- Filter Bar -->
-      <FilterBar
-        searchPlaceholder={$locale ? $_('promptTemplates.searchPlaceholder', { default: 'Search templates...' }) : 'Search templates...'}
-        searchValue={searchTerm}
-        filters={[]}
-        filterValues={{}}
-        sortOptions={[
-          { value: 'name', label: $locale ? $_('common.sortByName', { default: 'Name' }) : 'Name' },
-          { value: 'updated_at', label: $locale ? $_('common.sortByUpdated', { default: 'Last Modified' }) : 'Last Modified' },
-          { value: 'created_at', label: $locale ? $_('common.sortByCreated', { default: 'Created Date' }) : 'Created Date' }
-        ]}
-        {sortBy}
-        {sortOrder}
-        on:searchChange={handleSearchChange}
-        on:sortChange={handleSortChange}
-        on:clearFilters={handleClearFilters}
-      />
-      
-      <!-- Results count -->
-      <div class="flex justify-between items-center mb-4 px-6">
-        <div class="text-sm text-gray-600">
-          {#if searchTerm}
-            Showing <span class="font-medium">{totalItems}</span> of <span class="font-medium">{$currentTab === 'my' ? $userTemplates.length : $sharedTemplates.length}</span> templates
-          {:else}
-            <span class="font-medium">{totalItems}</span> templates
-          {/if}
-        </div>
-      </div>
-
-      <!-- Templates List -->
-      <div class="divide-y divide-gray-200">
-        {#if $currentLoading}
-          <div class="px-6 py-12 text-center text-gray-500">
-            {$locale ? $_('common.loading', { default: 'Loading...' }) : 'Loading...'}
-          </div>
-        {:else if displayTemplates.length === 0}
-          {#if ($currentTab === 'my' ? $userTemplates.length : $sharedTemplates.length) === 0}
-            <!-- No templates at all -->
-            <div class="px-6 py-12 text-center">
-              <p class="text-gray-500">
-                {$currentTab === 'my' 
-                  ? ($locale ? $_('promptTemplates.noTemplates', { default: 'No templates yet. Create your first template!' }) : 'No templates yet. Create your first template!')
-                  : ($locale ? $_('promptTemplates.noShared', { default: 'No shared templates available' }) : 'No shared templates available')}
-              </p>
-            </div>
-          {:else}
-            <!-- No results match filters -->
-            <div class="px-6 py-12 text-center">
-              <p class="text-gray-500 mb-4">No templates match your search</p>
-              <button 
-                onclick={handleClearFilters}
-                class="text-brand hover:text-brand-hover hover:underline focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand rounded-md px-3 py-1"
-              >
-                Clear search
-              </button>
-            </div>
-          {/if}
+    <div class="rounded-xl border border-line bg-surface">
+      <p class="border-b border-line px-5 py-2.5 text-sm text-muted tabular-nums">
+        {#if searchTerm}
+          Showing <span class="font-semibold text-ink">{totalItems}</span> of <span class="font-semibold text-ink">{allCount}</span> templates
         {:else}
-          {#each displayTemplates as template (template.id)}
-            <div class="px-6 py-4 hover:bg-gray-50">
-              <div class="flex items-start justify-between">
-                <div class="flex items-start space-x-3 flex-1">
-                  <input
-                    type="checkbox"
-                    checked={$selectedTemplateIds.includes(template.id)}
-                    onchange={handleSelectionChange}
-                    data-template-id={template.id}
-                    class="mt-1 h-4 w-4 text-brand rounded"
-                  />
-                  <button
-                    onclick={handleViewClick}
-                    data-template-id={template.id}
-                    class="flex-1 text-left hover:bg-gray-50 rounded p-2 -m-2"
-                  >
-                    <h3 class="text-lg font-medium text-gray-900 hover:text-brand-hover">{template.name}</h3>
-                    {#if template.description}
-                      <p class="mt-1 text-sm text-gray-600">{template.description}</p>
-                    {/if}
-                    <div class="mt-2 flex items-center space-x-4 text-xs text-gray-500">
-                      {#if template.owner_name}
-                        <span>By: {template.owner_name}</span>
-                      {/if}
-                      {#if template.is_shared}
-                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
-                          Shared
-                        </span>
-                      {/if}
-                      <span>Updated: {new Date(template.updated_at * 1000).toLocaleDateString()}</span>
-                    </div>
-                  </button>
-                </div>
-                
-                <div class="flex space-x-2 ml-4">
-                  {#if template.is_owner}
-                    <button
-                      onclick={handleEditClick}
-                      data-template-id={template.id}
-                      class="px-3 py-1 text-sm text-brand hover:text-brand-hover"
-                    >
-                      {$locale ? $_('common.edit', { default: 'Edit' }) : 'Edit'}
-                    </button>
-                    <button
-                      onclick={handleToggleSharingClick}
-                      data-template-id={template.id}
-                      class="px-3 py-1 text-sm text-gray-600 hover:text-gray-700"
-                    >
-                      {template.is_shared ? 'Unshare' : 'Share'}
-                    </button>
-                    <button
-                      onclick={handleDeleteRequestClick}
-                      data-template-id={template.id}
-                      class="px-3 py-1 text-sm text-red-600 hover:text-red-700"
-                    >
-                      {$locale ? $_('common.delete', { default: 'Delete' }) : 'Delete'}
-                    </button>
-                  {/if}
-                  <button
-                    onclick={handleDuplicateClick}
-                    data-template-id={template.id}
-                    class="px-3 py-1 text-sm text-gray-600 hover:text-gray-700"
-                  >
-                    {$locale ? $_('common.duplicate', { default: 'Duplicate' }) : 'Duplicate'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          {/each}
+          <span class="font-semibold text-ink">{totalItems}</span> templates
         {/if}
-      </div>
-      
-      <!-- Pagination -->
-      {#if totalPages > 1}
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          itemsPerPage={itemsPerPage}
-          itemsPerPageOptions={[5, 10, 25, 50, 100]}
-          on:pageChange={handlePageChange}
-          on:itemsPerPageChange={handleItemsPerPageChange}
-        />
-      {/if}
-    </div>
+      </p>
 
-  {:else if view === 'create' || view === 'edit' || view === 'view'}
-    <!-- Create/Edit/View Form - WIDE LAYOUT -->
-    <div class="bg-white shadow rounded-lg p-8 w-full mx-auto" style="max-width: 900px;">
-      
-      
-      <!-- Header -->
-      <div class="mb-6 pb-4 border-b border-gray-200 flex justify-between items-center">
-        <h2 class="text-2xl font-bold text-gray-900">
-          {view === 'view' ? 'View Template' : editingTemplate ? 'Edit Template' : 'Create Template'}
-        </h2>
-        {#if view === 'create'}
-          <button
-            onclick={handleImportFromAssistant}
-            class="px-4 py-2 border border-gray-300 text-sm rounded-md text-gray-700 bg-white hover:bg-gray-50"
-          >
-            Import from Assistant
-          </button>
-        {/if}
-      </div>
-      
-      <!-- Form -->
-      <form onsubmit={(e) => { e.preventDefault(); handleSave(); }}>
-        
-        <!-- Name -->
-        <div class="mb-6">
-          <label for="name" class="block text-sm font-semibold text-gray-700 mb-2">
-            Name *
-          </label>
-          <input
-            type="text"
-            id="name"
-            bind:value={formData.name}
-            required
-            disabled={view === 'view'}
-            class="w-full px-4 py-3 text-base rounded-md border border-gray-300 shadow-sm focus:border-brand focus:ring-brand sm:text-sm {view === 'view' ? 'bg-gray-50' : ''}"
+      {#if $currentLoading}
+        <p class="flex items-center justify-center gap-2 px-5 py-10 text-sm text-muted" role="status">
+          <Spinner />{t('common.loading', 'Loading...')}
+        </p>
+      {:else if displayTemplates.length === 0}
+        {#if allCount === 0}
+          <EmptyState
+            title={$currentTab === 'my'
+              ? t('promptTemplates.noTemplates', 'No templates yet. Create your first template!')
+              : t('promptTemplates.noShared', 'No shared templates available')}
           />
-        </div>
-
-        <!-- Description -->
-        <div class="mb-6">
-          <label for="description" class="block text-sm font-semibold text-gray-700 mb-2">
-            Description
-          </label>
-          <textarea
-            id="description"
-            bind:value={formData.description}
-            rows="3"
-            disabled={view === 'view'}
-            class="w-full px-4 py-3 text-base rounded-md border border-gray-300 shadow-sm focus:border-brand focus:ring-brand sm:text-sm {view === 'view' ? 'bg-gray-50' : ''}"
-            placeholder="Brief description of this template's purpose"
-          ></textarea>
-        </div>
-
-        <!-- System Prompt -->
-        <div class="mb-6">
-          <label for="system_prompt" class="block text-sm font-semibold text-gray-700 mb-2">
-            System Prompt
-          </label>
-          <textarea
-            id="system_prompt"
-            bind:value={formData.system_prompt}
-            rows="10"
-            disabled={view === 'view'}
-            class="w-full px-4 py-3 text-base rounded-md border border-gray-300 shadow-sm focus:border-brand focus:ring-brand font-mono sm:text-sm {view === 'view' ? 'bg-gray-50' : ''}"
-            placeholder="Define the assistant's role and personality..."
-          ></textarea>
-        </div>
-
-        <!-- Prompt Template -->
-        <div class="mb-6">
-          <label for="prompt_template" class="block text-sm font-semibold text-gray-700 mb-2">
-            Prompt Template
-          </label>
-          <textarea
-            id="prompt_template"
-            bind:value={formData.prompt_template}
-            rows="10"
-            disabled={view === 'view'}
-            class="w-full px-4 py-3 text-base rounded-md border border-gray-300 shadow-sm focus:border-brand focus:ring-brand font-mono sm:text-sm {view === 'view' ? 'bg-gray-50' : ''}"
-            placeholder="e.g. Use the context to answer the question: user_input"
-          ></textarea>
-          <p class="mt-2 text-xs text-gray-500">
-            Use &#123;context&#125; and &#123;user_input&#125; as placeholders
-          </p>
-        </div>
-
-        <!-- Share Toggle -->
-        {#if !editingTemplate || editingTemplate.is_owner}
-          <div class="mb-8 flex items-center">
-            <input
-              type="checkbox"
-              id="is_shared"
-              bind:checked={formData.is_shared}
-              disabled={view === 'view'}
-              class="h-4 w-4 text-brand border-gray-300 rounded focus:ring-brand"
-            />
-            <label for="is_shared" class="ml-3 text-sm text-gray-700">
-              Share with organization
-            </label>
-          </div>
+        {:else}
+          <EmptyState title="No templates match your search">
+            <Button onclick={handleClearFilters}>Clear search</Button>
+          </EmptyState>
         {/if}
-
-        <!-- Action Buttons -->
-        <div class="pt-6 border-t border-gray-200 flex justify-end gap-3">
-          {#if view === 'view'}
-            <button
-              type="button"
-              onclick={handleCancel}
-              class="px-6 py-2 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-            >
-              Back
-            </button>
-            {#if editingTemplate && editingTemplate.is_owner}
+      {:else}
+        <ul>
+          {#each displayTemplates as template (template.id)}
+            <li class="flex items-center gap-3 border-b border-line px-5 py-3 last:rounded-b-xl last:border-b-0 hover:bg-canvas">
+              <input
+                type="checkbox"
+                checked={$selectedTemplateIds.includes(template.id)}
+                onchange={handleSelectionChange}
+                data-template-id={template.id}
+                aria-label="{t('promptTemplates.select', 'Select')}: {template.name}"
+                class="rounded border-line text-accent focus:ring-accent"
+              />
               <button
                 type="button"
-                onclick={() => { view = 'edit'; }}
-                class="px-6 py-2 text-sm font-medium text-white bg-brand hover:bg-brand-hover rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
+                onclick={handleViewClick}
+                data-template-id={template.id}
+                class="min-w-0 flex-1 cursor-pointer rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                Edit
+                <span class="block truncate text-sm font-semibold text-ink">{template.name}</span>
+                {#if template.description}<span class="block truncate text-sm text-muted">{template.description}</span>{/if}
+                <span class="block truncate text-xs text-muted">
+                  {#if template.owner_name}By: {template.owner_name} · {/if}Updated: {new Date(template.updated_at * 1000).toLocaleDateString()}
+                </span>
               </button>
-            {/if}
-          {:else}
-            <button
-              type="button"
-              onclick={handleCancel}
-              class="px-6 py-2 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              class="px-6 py-2 text-sm font-medium text-white bg-brand hover:bg-brand-hover rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand"
-            >
-              Save
-            </button>
-          {/if}
-        </div>
-      </form>
+              {#if template.is_shared}<Badge tone="success" class="hidden sm:inline-flex">Shared</Badge>{/if}
+              <Menu class="shrink-0" label={t('promptTemplates.actions', 'Actions')} items={rowActions(template)} onselect={(action) => runAction(template, action)} />
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </div>
-  {/if}
 
-  <!-- Delete Confirmation Modal -->
-  <ConfirmationModal
-    bind:isOpen={showDeleteModal}
-    bind:isLoading={isDeleting}
-    title={$locale ? $_('promptTemplates.confirmDelete', { default: 'Delete Template?' }) : 'Delete Template?'}
-    message={$locale ? $_('promptTemplates.deleteWarning', { default: 'This action cannot be undone. The template will be permanently deleted.' }) : 'This action cannot be undone. The template will be permanently deleted.'}
-    confirmText={$locale ? $_('common.delete', { default: 'Delete' }) : 'Delete'}
-    cancelText={$locale ? $_('common.cancel', { default: 'Cancel' }) : 'Cancel'}
-    variant="danger"
-    onconfirm={handleDeleteConfirm}
-    oncancel={handleCancelDeleteModal}
-  />
+    {#if totalPages > 1}
+      <Pagination
+        {currentPage}
+        {totalPages}
+        {totalItems}
+        {itemsPerPage}
+        itemsPerPageOptions={[5, 10, 25, 50, 100]}
+        on:pageChange={handlePageChange}
+        on:itemsPerPageChange={handleItemsPerPageChange}
+      />
+    {/if}
+  {:else if view === 'create' || view === 'edit' || view === 'view'}
+    <PageHeader title={formTitle} crumbs={[{ label: t('promptTemplates.title', 'Prompt Templates'), href: `${base}/prompt-templates` }]}>
+      {#snippet actions()}
+        {#if view === 'create'}
+          <Button onclick={handleImportFromAssistant}>{t('promptTemplates.importFromAssistant', 'Import from Assistant')}</Button>
+        {/if}
+      {/snippet}
+    </PageHeader>
 
-  <!-- Import from Assistant Modal -->
-  {#if showImportModal}
-    <div class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
-      <div class="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[80vh] flex flex-col">
-        <div class="flex justify-between items-center mb-4">
-          <h3 class="text-lg font-medium text-gray-900">
-            {$locale ? $_('promptTemplates.selectAssistant', { default: 'Select Assistant to Import' }) : 'Select Assistant to Import'}
-          </h3>
-          <button
-            onclick={() => showImportModal = false}
-            class="text-gray-400 hover:text-gray-500"
-            aria-label="Close modal"
-          >
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-          </button>
-        </div>
-        <div class="flex-1 overflow-y-auto">
-          {#if userAssistants.length === 0}
-            <p class="text-center text-gray-500 py-8">No assistants found</p>
-          {:else}
-            <div class="space-y-2">
-              {#each userAssistants as assistant (assistant.id)}
-                <button
-                  onclick={() => handleSelectAssistant(assistant)}
-                  class="w-full text-left px-4 py-3 border border-gray-200 rounded-lg hover:border-brand hover:bg-gray-50"
-                >
-                  <h4 class="font-medium text-gray-900">{assistant.name}</h4>
-                  {#if assistant.description}
-                    <p class="text-sm text-gray-600 mt-1">{assistant.description}</p>
-                  {/if}
-                </button>
-              {/each}
-            </div>
+    {#if $templateError}<Alert tone="danger">{$templateError}</Alert>{/if}
+
+    <form class="flex w-full max-w-3xl flex-col gap-5" onsubmit={(e) => { e.preventDefault(); handleSave(); }}>
+      <Card title={t('promptTemplates.detailsSection', 'Details')}>
+        <div class="flex flex-col gap-4">
+          <Field id="name" label={t('promptTemplates.name', 'Name')} required>
+            <input type="text" id="name" bind:value={formData.name} required disabled={view === 'view'} class={inputClass} />
+          </Field>
+
+          <Field id="description" label="Description">
+            <textarea
+              id="description"
+              bind:value={formData.description}
+              rows="3"
+              disabled={view === 'view'}
+              class={inputClass}
+              placeholder="Brief description of this template's purpose"
+            ></textarea>
+          </Field>
+
+          {#if !editingTemplate || editingTemplate.is_owner}
+            <label for="is_shared" class="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                id="is_shared"
+                bind:checked={formData.is_shared}
+                disabled={view === 'view'}
+                class="rounded border-line text-accent focus:ring-accent"
+              />
+              {t('promptTemplates.shareWithOrg', 'Share with organization')}
+            </label>
           {/if}
         </div>
-        <div class="mt-4 flex justify-end">
-          <button
-            onclick={() => showImportModal = false}
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-md"
-          >
-            {$locale ? $_('common.cancel', { default: 'Cancel' }) : 'Cancel'}
-          </button>
+      </Card>
+
+      <Card title={t('promptTemplates.promptsSection', 'Prompts')}>
+        <div class="flex flex-col gap-4">
+          <Field id="system_prompt" label={t('promptTemplates.systemPrompt', 'System Prompt')}>
+            <textarea
+              id="system_prompt"
+              bind:value={formData.system_prompt}
+              rows="10"
+              disabled={view === 'view'}
+              class="{inputClass} font-mono"
+              placeholder="Define the assistant's role and personality..."
+            ></textarea>
+          </Field>
+
+          <Field id="prompt_template" label={t('promptTemplates.promptTemplate', 'Prompt Template')} help={'Use {context} and {user_input} as placeholders'}>
+            <textarea
+              id="prompt_template"
+              bind:value={formData.prompt_template}
+              rows="10"
+              disabled={view === 'view'}
+              class="{inputClass} font-mono"
+              placeholder="e.g. Use the context to answer the question: user_input"
+            ></textarea>
+          </Field>
         </div>
+      </Card>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {#if view === 'view'}
+          <Button onclick={handleCancel}>Back</Button>
+          {#if editingTemplate && editingTemplate.is_owner}
+            <Button variant="primary" onclick={() => { view = 'edit'; }}>Edit</Button>
+          {/if}
+        {:else}
+          <Button onclick={handleCancel}>Cancel</Button>
+          <Button variant="primary" type="submit">Save</Button>
+        {/if}
       </div>
-    </div>
+    </form>
   {/if}
-
 </div>
 
+<!-- Delete Confirmation Modal -->
+<ConfirmationModal
+  bind:isOpen={showDeleteModal}
+  bind:isLoading={isDeleting}
+  title={t('promptTemplates.confirmDelete', 'Delete Template?')}
+  message={t('promptTemplates.deleteWarning', 'This action cannot be undone. The template will be permanently deleted.')}
+  confirmText={t('common.delete', 'Delete')}
+  cancelText={t('common.cancel', 'Cancel')}
+  variant="danger"
+  onconfirm={handleDeleteConfirm}
+  oncancel={handleCancelDeleteModal}
+/>
+
+<!-- Import from Assistant Modal -->
+<Dialog
+  open={showImportModal}
+  title={t('promptTemplates.selectAssistant', 'Select Assistant to Import')}
+  onclose={() => (showImportModal = false)}
+  size="lg"
+  id="import-from-assistant"
+>
+  {#if userAssistants.length === 0}
+    <EmptyState title="No assistants found" />
+  {:else}
+    <ul class="-mx-2 flex flex-col">
+      {#each userAssistants as assistant (assistant.id)}
+        <li>
+          <button
+            type="button"
+            onclick={() => handleSelectAssistant(assistant)}
+            class="block w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <span class="block truncate text-sm font-semibold text-ink">{assistant.name}</span>
+            {#if assistant.description}<span class="block truncate text-sm text-muted">{assistant.description}</span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#snippet footer()}
+    <Button onclick={() => (showImportModal = false)}>{t('common.cancel', 'Cancel')}</Button>
+  {/snippet}
+</Dialog>

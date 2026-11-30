@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import { _ } from '$lib/i18n';
     import { apiFetch } from '$lib/services/apiClient';
+    import { Alert, Button, Spinner, inputClass } from '$lib/ui';
 
     // Optional LMS admission for LTI 1.1 (backend/lamb/lti_access.py). `global` is the system
     // administrator's whitelist; otherwise the lock of one organization. An installation is
@@ -76,81 +77,82 @@
         save({ whitelist_enabled: enabled, allowed_instances: instances });
     }
 </script>
-
-<section class="my-6 rounded-lg border border-gray-200 bg-white p-5" data-lti-access={global ? 'global' : 'organization'}>
-    <h3 class="text-lg font-medium text-gray-900 mb-2">{$_(global ? 'ltiAccess.globalTitle' : 'ltiAccess.title')}</h3>
-    <p class="text-sm text-gray-600 mb-4">{$_(global ? 'ltiAccess.globalIntro' : 'ltiAccess.intro')}</p>
-    {#if error}<p role="alert" class="mb-3 text-red-700">{error}</p>{/if}
-    {#if notice}<p role="status" class="mb-3 text-green-700">{notice}</p>{/if}
-    {#if loading}<p>{$_('ltiAccess.loading')}</p>
-    {:else}
-        <form onsubmit={saveWhitelist} class="space-y-4">
-            {#if global}
-                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={enabled} /> {$_('ltiAccess.restrict')}</label>
-                {#if enabled && instances.length === 0}<p class="text-sm text-amber-700">{$_('ltiAccess.emptyWarning')}</p>{/if}
-            {:else}
-                <p class="text-sm font-medium text-gray-900" data-lti-lock-state={instances.length ? 'locked' : 'open'}>
-                    {$_(instances.length ? 'ltiAccess.lockedTo' : 'ltiAccess.unlocked')}
-                </p>
-            {/if}
-            {#if instances.length}
-                <ul class="space-y-1" aria-label={$_('ltiAccess.listLabel')}>
-                    {#each instances as instance (instance)}
-                        <li class="flex items-center justify-between gap-3 rounded border border-gray-200 px-3 py-2">
-                            <code class="break-all text-sm">{instance}</code>
-                            <button type="button" disabled={saving} onclick={() => remove(instance)}
-                                aria-label={$_('ltiAccess.removeNamed', { values: { instance } })}
-                                class="shrink-0 text-sm text-red-700 underline disabled:opacity-50">{$_('ltiAccess.remove')}</button>
-                        </li>
-                    {/each}
-                </ul>
-            {/if}
-            {#if !global}
-                {#if mine && !instances.includes(mine)}
-                    <p class="text-sm text-gray-700">{$_('ltiAccess.mine', { values: { instance: mine } })}</p>
-                    <button type="button" disabled={saving} onclick={() => add(mine)}
-                        class="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">
-                        {$_(instances.length ? 'ltiAccess.addMine' : 'ltiAccess.lockMine', { values: { instance: mine } })}
-                    </button>
-                {:else if !mine && !canType && suggestions.length === 0 && instances.length === 0}
-                    <p class="text-sm text-gray-600">{$_('ltiAccess.noMine')}</p>
+<section class="max-w-3xl rounded-xl border border-line bg-surface" data-lti-access={global ? 'global' : 'organization'}>
+    <div class="px-5 pt-4">
+        <h2 class="text-sm font-bold text-ink">{$_(global ? 'ltiAccess.globalTitle' : 'ltiAccess.title')}</h2>
+        <p class="mt-1 text-sm text-muted">{$_(global ? 'ltiAccess.globalIntro' : 'ltiAccess.intro')}</p>
+    </div>
+    <div class="flex flex-col gap-4 px-5 py-4">
+        {#if error}<Alert tone="danger">{error}</Alert>{/if}
+        {#if notice}<Alert tone="success">{notice}</Alert>{/if}
+        {#if loading}
+            <p class="flex items-center gap-2 text-sm text-muted"><Spinner />{$_('ltiAccess.loading')}</p>
+        {:else}
+            <form onsubmit={saveWhitelist} class="flex flex-col gap-4">
+                {#if global}
+                    <label class="flex items-center gap-2 text-sm text-ink"><input type="checkbox" bind:checked={enabled} class="h-4 w-4 rounded border-line text-accent focus:ring-accent" /> {$_('ltiAccess.restrict')}</label>
+                    {#if enabled && instances.length === 0}<p class="text-sm text-warn">{$_('ltiAccess.emptyWarning')}</p>{/if}
+                {:else}
+                    <p class="text-sm font-semibold text-ink" data-lti-lock-state={instances.length ? 'locked' : 'open'}>
+                        {$_(instances.length ? 'ltiAccess.lockedTo' : 'ltiAccess.unlocked')}
+                    </p>
                 {/if}
-            {/if}
-            {#if suggestions.length}
-                <div>
-                    <p class="text-sm text-gray-700 mb-1">{$_(global ? 'ltiAccess.seenGlobal' : 'ltiAccess.seen')}</p>
-                    <ul class="space-y-1">
-                        {#each suggestions as instance (instance)}
-                            <li class="flex items-center justify-between gap-3 px-3 py-1">
-                                <code class="break-all text-sm">{instance}</code>
-                                <button type="button" disabled={saving} onclick={() => add(instance)}
-                                    aria-label={$_('ltiAccess.addNamed', { values: { instance } })}
-                                    class="shrink-0 text-sm text-blue-700 underline disabled:opacity-50">{$_('ltiAccess.add')}</button>
+                {#if instances.length}
+                    <ul class="rounded-lg border border-line" aria-label={$_('ltiAccess.listLabel')}>
+                        {#each instances as instance (instance)}
+                            <li class="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
+                                <code class="font-mono text-xs break-all text-ink">{instance}</code>
+                                <Button size="sm" variant="ghost" class="shrink-0" disabled={saving} onclick={() => remove(instance)}
+                                    aria-label={$_('ltiAccess.removeNamed', { values: { instance } })}>{$_('ltiAccess.remove')}</Button>
                             </li>
                         {/each}
                     </ul>
-                </div>
-            {/if}
-            {#if canType}
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">
-                        {$_('ltiAccess.typeLabel')}
-                        <input type="text" bind:value={typed} maxlength="255" placeholder="moodle.example.edu"
-                            class="mt-1 w-full rounded border border-gray-300 p-2" />
-                    </label>
-                    <p class="mt-1 text-sm text-gray-600">{$_('ltiAccess.typeHelp')}</p>
-                    <button type="button" disabled={saving || !typed.trim()} onclick={addTyped}
-                        class="mt-2 rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-50">{$_('ltiAccess.addTyped')}</button>
-                </div>
-            {/if}
-            {#if !global && restricted}
-                <p class="text-sm text-gray-600">{$_('ltiAccess.whitelistNote', { values: { list: allowed.join(', ') || $_('ltiAccess.none') } })}</p>
-            {/if}
-            {#if global}
-                <button type="submit" disabled={saving} class="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">
-                    {$_(saving ? 'ltiAccess.saving' : 'ltiAccess.save')}
-                </button>
-            {/if}
-        </form>
-    {/if}
+                {/if}
+                {#if !global}
+                    {#if mine && !instances.includes(mine)}
+                        <p class="text-sm text-ink">{$_('ltiAccess.mine', { values: { instance: mine } })}</p>
+                        <div>
+                            <Button disabled={saving} onclick={() => add(mine)}>
+                                {$_(instances.length ? 'ltiAccess.addMine' : 'ltiAccess.lockMine', { values: { instance: mine } })}
+                            </Button>
+                        </div>
+                    {:else if !mine && !canType && suggestions.length === 0 && instances.length === 0}
+                        <p class="text-sm text-muted">{$_('ltiAccess.noMine')}</p>
+                    {/if}
+                {/if}
+                {#if suggestions.length}
+                    <div class="flex flex-col gap-1.5">
+                        <p class="text-sm text-ink">{$_(global ? 'ltiAccess.seenGlobal' : 'ltiAccess.seen')}</p>
+                        <ul>
+                            {#each suggestions as instance (instance)}
+                                <li class="flex items-center justify-between gap-3 py-1">
+                                    <code class="font-mono text-xs break-all text-ink">{instance}</code>
+                                    <Button size="sm" class="shrink-0" disabled={saving} onclick={() => add(instance)}
+                                        aria-label={$_('ltiAccess.addNamed', { values: { instance } })}>{$_('ltiAccess.add')}</Button>
+                                </li>
+                            {/each}
+                        </ul>
+                    </div>
+                {/if}
+                {#if canType}
+                    <div class="flex flex-col gap-1.5">
+                        <label for="lti-access-typed" class="text-sm font-semibold text-ink">{$_('ltiAccess.typeLabel')}</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="lti-access-typed" type="text" bind:value={typed} maxlength="255" placeholder="moodle.example.edu" class="{inputClass} min-w-0 flex-1" />
+                            <Button disabled={saving || !typed.trim()} onclick={addTyped}>{$_('ltiAccess.addTyped')}</Button>
+                        </div>
+                        <p class="text-xs text-muted">{$_('ltiAccess.typeHelp')}</p>
+                    </div>
+                {/if}
+                {#if !global && restricted}
+                    <p class="text-sm text-muted">{$_('ltiAccess.whitelistNote', { values: { list: allowed.join(', ') || $_('ltiAccess.none') } })}</p>
+                {/if}
+                {#if global}
+                    <div>
+                        <Button type="submit" disabled={saving}>{$_(saving ? 'ltiAccess.saving' : 'ltiAccess.save')}</Button>
+                    </div>
+                {/if}
+            </form>
+        {/if}
+    </div>
 </section>

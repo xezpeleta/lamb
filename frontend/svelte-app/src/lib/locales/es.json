@@ -1,4 +1,39 @@
 {
+  "learningScenarios": {
+    "whatIs": "¿Qué es un escenario de aprendizaje?"
+  },
+  "orgAdmin": {
+    "managingOther": "No es tu organización",
+    "lti": {
+      "deleteConfirm": "¿Eliminar la clave LTI de creador de esta organización? El profesorado ya no podrá abrir LAMB Creator desde el LMS con ella.",
+      "toggleSecret": "Mostrar u ocultar el secreto"
+    },
+    "api": {
+      "showModels": "Mostrar los modelos"
+    },
+    "users": {
+      "canShareFor": "Puede compartir: {name}",
+      "selectOne": "Seleccionar {name}",
+      "selectAll": "Seleccionar todos los usuarios"
+    },
+    "groups": {
+      "access": "Acceso y costes",
+      "lms": "LMS",
+      "models": "Modelos y valores por defecto",
+      "assistants": "Asistentes",
+      "people": "Personas",
+      "overview": "Resumen"
+    },
+    "sectionsLabel": "Secciones de la organización"
+  },
+  "agent": {
+    "history": {
+      "session": "Sesión"
+    }
+  },
+  "evaluaitor": {
+    "description": "Rúbricas para evaluar el trabajo del alumnado: las tuyas y las compartidas como plantillas."
+  },
   "app": {
     "title": "Interfaz del Creador",
     "welcome": "Bienvenido a la Interfaz del Creador",
@@ -35,6 +70,9 @@
     "loginLink": "Inicia sesión"
   },
   "nav": {
+    "allOrganizations": "Todas las organizaciones…",
+    "managedOrganization": "Organización que estás gestionando",
+    "groupPlatform": "Plataforma",
     "home": "Inicio",
     "assistants": "Asistentes",
     "settings": "Configuración",
@@ -44,7 +82,15 @@
     "admin": "Administración",
     "orgAdmin": "Admin Org",
     "sources": "Fuentes de Conocimiento",
-    "rubrics": "Rúbricas"
+    "rubrics": "Rúbricas",
+    "groupBuild": "Crear",
+    "groupTeach": "Enseñar",
+    "groupManage": "Gestionar",
+    "organization": "Organización",
+    "system": "Sistema",
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "menu": "Menú principal"
   },
   "assistants": {
     "title": "Asistentes de Aprendizaje",
@@ -79,6 +125,9 @@
     "errorConfig": "Error al cargar configuracion:",
     "initializingForm": "Inicializando formulario...",
     "form": {
+      "modelSection": {
+        "title": "Modelo y conocimiento"
+      },
       "filters": {
         "title": "Filtros del prompt",
         "description": "Se aplica al prompt de sistema una sola vez, al iniciar una conversación. Los valores se mantienen durante toda la conversación.",
@@ -183,6 +232,7 @@
         "configLocation": "Ver opciones de rubrica debajo de la seccion de Plantilla de Prompt"
       },
       "import": {
+        "hint": "Empieza desde cero o importa un asistente que hayas exportado antes.",
         "button": "Importar desde JSON",
         "error": "Error de Importación",
         "success": "¡Datos del asistente importados exitosamente! Por favor revisa y guarda.",
@@ -293,6 +343,15 @@
       "unknownError": "Fallo al crear asistente: Error desconocido"
     },
     "detail": {
+      "overviewTab": "Resumen",
+      "configureTab": "Configurar",
+      "testTab": "Probar",
+      "testCasesTab": "Casos de prueba",
+      "conversationsTab": "Conversaciones",
+      "ltiHelp": "Crea una actividad de herramienta externa en tu LMS y pega estos valores.",
+      "ltiSecretHint": "Pide el secreto a tu administrador.",
+      "notPublishedHint": "Los estudiantes no pueden acceder a este asistente hasta que lo publiques.",
+      "advanced": "Avanzado",
       "propertiesTab": "Propiedades",
       "editTab": "Editar",
       "shareTab": "Compartir",
@@ -310,6 +369,7 @@
       "configuration": "Configuración"
     },
     "sharing": {
+      "noAvailable": "No hay nadie más con quien compartir.",
       "title": "Usuarios Compartidos",
       "description": "Gestiona quién tiene acceso a este asistente",
       "noShares": "Este asistente aún no se ha compartido con nadie.",
@@ -405,6 +465,49 @@
     "exporting": "Exportando..."
   },
   "knowledgeBases": {
+    "fileUpload": {
+      "optionalFileHelp": "Opcional: si se selecciona un archivo, la ingesta se hace mediante la subida del archivo. Déjalo vacío para una ingesta directa.",
+      "noPlugins": "No hay plugins de ingesta disponibles.",
+      "loadingPlugins": "Cargando plugins de ingesta...",
+      "controlsOptions": "controla opciones"
+    },
+    "detail": {
+      "jobModal": {
+        "retry": "Reintentar la ingesta",
+        "cancelJob": "Cancelar trabajo",
+        "outputArtifacts": "Artefactos de salida",
+        "details": "Detalles",
+        "stage": "Etapa",
+        "processingLog": "Registro del procesamiento",
+        "llmTime": "Tiempo total del LLM",
+        "llmCalls": "Llamadas a la API del LLM",
+        "imagesExtracted": "Imágenes extraídas",
+        "chunkingStrategy": "Estrategia de fragmentación",
+        "chunks": "Fragmentos",
+        "contentLength": "Longitud del contenido",
+        "processingStatistics": "Estadísticas del procesamiento",
+        "completed": "Completado",
+        "started": "Iniciado",
+        "duration": "Duración",
+        "created": "Creado",
+        "documentsCreated": "Documentos creados",
+        "jobId": "ID del trabajo",
+        "processingDetails": "Detalles del procesamiento",
+        "plugin": "Plugin",
+        "contentType": "Tipo de contenido",
+        "size": "Tamaño",
+        "filename": "Nombre del archivo",
+        "fileInformation": "Información del archivo",
+        "showTechnical": "Mostrar detalles técnicos",
+        "errorDetails": "Detalles del error",
+        "progress": "Progreso"
+      },
+      "statusUnknown": "Desconocido",
+      "loadingShort": "Cargando...",
+      "statusDetailsHint": "Haz clic para ver los detalles",
+      "filesCount": "archivos",
+      "loadingStatus": "Cargando estado..."
+    },
     "title": "Bases de Conocimiento",
     "pageTitle": "Bases de Conocimiento",
     "pageDescription": "Gestiona tus bases de conocimiento para usar con asistentes de aprendizaje.",
@@ -482,6 +585,10 @@
       "nameTooLong": "El nombre debe tener menos de 50 caracteres"
     },
     "list": {
+      "unshareButton": "Dejar de compartir",
+      "shareButton": "Compartir",
+      "clearSearch": "Borrar búsqueda",
+      "noMatches": "Ninguna base de conocimiento coincide con tu búsqueda",
       "title": "Bases de Conocimiento",
       "createButton": "Crear Base de Conocimiento",
       "loading": "Cargando bases de conocimiento...",
@@ -531,12 +638,20 @@
     "pageN": "Página {page}"
   },
   "rubrics": {
+    "deleteModal": {
+      "confirmation": "¿Seguro que quieres eliminar la rúbrica \"{name}\"? Esta acción no se puede deshacer.",
+      "title": "Eliminar rúbrica"
+    },
+    "totalItems": "rúbricas",
+    "of": "de",
+    "showingFiltered": "Mostrando",
     "title": "Evaluador",
     "subtitle": "Rúbricas Educativas",
     "myRubrics": "Mis Rúbricas",
     "templates": "Plantillas",
     "createRubric": "Crear Rúbrica",
     "form": {
+      "levelScore": "Puntuación",
       "createTitle": "Crear Nueva Rúbrica",
       "editTitle": "Editar Rúbrica",
       "description": "Define tus criterios de evaluación y niveles de desempeño",
@@ -628,6 +743,7 @@
       "gradeLevelPlaceholder": "ej., 6-8, 9-12, K-2, Educación de Adultos"
     },
     "aiChat": {
+      "send": "Enviar",
       "title": "Asistente IA",
       "thinking": "Pensando...",
       "clear": "Limpiar",
@@ -646,6 +762,11 @@
     }
   },
   "promptTemplates": {
+    "promptsSection": "Prompts",
+    "detailsSection": "Detalles",
+    "actions": "Acciones",
+    "select": "Seleccionar",
+    "selected": "seleccionadas",
     "title": "Plantillas de Prompt",
     "description": "Crea y gestiona plantillas de prompt reutilizables para tus asistentes",
     "myTemplates": "Mis Plantillas",
@@ -681,13 +802,34 @@
     }
   },
   "admin": {
+    "descriptions": {
+      "userDetail": "Lo que tiene este usuario y lo que se ha compartido con él.",
+      "ltiSettings": "Cómo se conectan a LAMB las plataformas de aprendizaje como Moodle.",
+      "organizations": "Cada organización tiene sus propios usuarios, asistentes y configuración.",
+      "users": "Todas las cuentas de la plataforma: crea usuarios, restablece contraseñas, activa o desactiva el acceso.",
+      "dashboard": "Resumen de las estadísticas de tu plataforma LAMB."
+    },
+    "sectionsLabel": "Secciones del sistema",
     "tabs": {
+      "ltiSettings": "Configuración LTI",
       "dashboard": "Panel de Control",
       "users": "Gestión de Usuarios",
       "organizations": "Organizaciones",
       "costManagement": "Gestión de Costes"
     },
     "dashboard": {
+      "loadStats": "Cargar estadísticas",
+      "refreshStats": "Actualizar estadísticas",
+      "manageOrganizations": "Gestionar organizaciones",
+      "manageUsers": "Gestionar usuarios",
+      "tryAgain": "Reintentar",
+      "loadingStats": "Cargando estadísticas del sistema...",
+      "drafts": "borradores",
+      "endUsers": "usuarios finales",
+      "creators": "creadores",
+      "inactive": "inactivos",
+      "disabled": "desactivados",
+      "active": "activos",
       "title": "Panel de Administración",
       "welcome": "Bienvenido al área de administración. Usa las pestañas de arriba para navegar."
     },
@@ -731,6 +873,7 @@
         "cannotDisableSelf": "No puedes deshabilitar tu propia cuenta"
       },
       "bulkActions": {
+        "label": "Acciones para los usuarios seleccionados",
         "selected": "{count} usuario seleccionado",
         "selectedPlural": "{count} usuarios seleccionados",
         "disableSelected": "Deshabilitar Seleccionados",
@@ -789,6 +932,8 @@
       }
     },
     "organizations": {
+      "noMatch": "Ninguna organización coincide con tu búsqueda.",
+      "searchPlaceholder": "Buscar organizaciones...",
       "title": "Gestión de Organizaciones",
       "loading": "Cargando organizaciones...",
       "errorTitle": "Error:",
@@ -922,6 +1067,8 @@
       "createRubric": "Crear Rúbrica",
       "createTemplate": "Crear Plantilla",
       "manageAssistants": "Gestionar Asistentes",
+      "draft": "Borrador",
+      "noAssistants": "Todavía no tienes asistentes.",
       "orgRole": {
         "owner": "Propietario",
         "admin": "Administrador",
@@ -947,6 +1094,8 @@
     }
   },
   "libraries": {
+    "itemCount": "{count} elementos",
+    "searchPlaceholder": "Buscar bibliotecas...",
     "title": "Bibliotecas",
     "pageTitle": "Bibliotecas",
     "pageDescription": "Gestiona tus bibliotecas de documentos.",
@@ -996,6 +1145,8 @@
       "empty": "Sin elementos. Sube un archivo o importa contenido para empezar."
     },
     "sharing": {
+      "makePrivate": "Hacer privada",
+      "shareWithOrg": "Compartir con la organización",
       "label": "Compartir",
       "shared": "Compartida",
       "private": "Privada"

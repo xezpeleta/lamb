@@ -1,6 +1,7 @@
 <!-- src/lib/components/assistants/FormActions.svelte -->
 <script>
 	import { _ } from '$lib/i18n';
+	import { Alert, Button, Spinner } from '$lib/ui';
 	import { assistantConfigStore } from '$lib/stores/assistantConfigStore';
 
 	let {
@@ -13,35 +14,28 @@
 </script>
 
 {#if formError}
-	<p class="text-sm text-red-600 mt-4 p-2 border border-red-200 bg-red-50 rounded">Error: {formError}</p>
+	<Alert tone="danger">Error: {formError}</Alert>
 {/if}
 {#if successMessage && formState !== 'edit'}
-	<p class="text-sm text-green-600 mt-4 p-2 border border-green-200 bg-green-50 rounded">{successMessage}</p>
+	<Alert tone="success">{successMessage}</Alert>
 {/if}
 
-<div class="pt-5">
-	<div class="flex justify-end space-x-3">
-		{#if formState === 'edit'}
-			<button
-				type="button"
-				onclick={oncancel}
-				disabled={formLoading}
-				class="py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-			>
-				{$_('common.cancel', { default: 'Cancel' })}
-			</button>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+	{#if formState === 'edit'}
+		<Button onclick={oncancel} disabled={formLoading}>{$_('common.cancel', { default: 'Cancel' })}</Button>
+	{/if}
+	<Button
+		variant="primary"
+		type="submit"
+		form="assistant-form-main"
+		disabled={formLoading || (formState === 'create' && !$assistantConfigStore.systemCapabilities)}
+	>
+		{#if formLoading}
+			<Spinner />{$_('common.saving', { default: 'Saving...' })}
+		{:else if formState === 'create'}
+			{$_('common.save', { default: 'Save' })}
+		{:else}
+			{$_('common.saveChanges', { default: 'Save Changes' })}
 		{/if}
-		<button
-			type="submit"
-			form="assistant-form-main"
-			disabled={formLoading || (formState === 'create' && !$assistantConfigStore.systemCapabilities)}
-			class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-brand hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
-		>
-			{#if formState === 'create'}
-				{formLoading ? $_('common.saving', { default: 'Saving...' }) : $_('common.save', { default: 'Save' })}
-			{:else}
-				{formLoading ? $_('common.saving', { default: 'Saving...' }) : $_('common.saveChanges', { default: 'Save Changes' })}
-			{/if}
-		</button>
-	</div>
+	</Button>
 </div>

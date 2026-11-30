@@ -36,7 +36,7 @@ test.describe.serial("Advanced Assistants Management", () => {
       await page.waitForTimeout(500);
     }
 
-    const assistantRow = page.locator(`tr:has-text("${nameFragment}")`).first();
+    const assistantRow = page.locator(`li:has-text("${nameFragment}")`).first();
     await expect(assistantRow).toBeVisible({ timeout: 30_000 });
     return assistantRow;
   }
@@ -47,10 +47,8 @@ test.describe.serial("Advanced Assistants Management", () => {
   async function openAssistantDetail(page, nameFragment) {
     const assistantRow = await findAssistantRow(page, nameFragment);
 
-    // Preferimos un botón "View" / "Edit" en la fila si existe.
-    const viewButton = assistantRow
-      .getByRole("button", { name: /view|edit/i })
-      .first();
+    // El nombre es el enlace a la vista de detalle.
+    const viewButton = assistantRow.getByRole("link").first();
     if (await viewButton.count()) {
       await viewButton.click();
     } else {
@@ -66,15 +64,10 @@ test.describe.serial("Advanced Assistants Management", () => {
     }
 
     await page.waitForLoadState("networkidle");
-    // Vista de detalle debería mostrar algo tipo "Assistant details" o similar.
+    // Wait for the detail tabs to render (the Overview tab confirms data is loaded)
     await expect(
-      page.getByRole("heading", { name: /assistant/i }).first()
+      page.getByRole("tab", { name: /^overview$/i }).first()
     ).toBeVisible({ timeout: 30_000 });
-    
-    // Wait for detail sub-tabs to render (Properties button confirms data is loaded)
-    await expect(
-      page.getByRole("button", { name: /^properties$/i }).first()
-    ).toBeVisible({ timeout: 10_000 });
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -92,6 +85,8 @@ test.describe.serial("Advanced Assistants Management", () => {
 
     const form = page.locator("#assistant-form-main");
     await expect(form).toBeVisible({ timeout: 30_000 });
+    // Connector and processors live in the collapsed "Advanced" block
+    await page.locator("details:not([open]) > summary", { hasText: /advanced/i }).first().click().catch(() => {});
 
     await page.fill("#assistant-name", baseAssistantName);
     await page.fill("#assistant-description", "Advanced management Playwright assistant");
@@ -135,7 +130,7 @@ test.describe.serial("Advanced Assistants Management", () => {
     await openAssistantDetail(page, baseAssistantName);
 
     // Entrar en modo edición
-    const editButton = page.getByRole("button", { name: /^edit$/i }).first();
+    const editButton = page.getByRole("tab", { name: /^configure$/i }).first();
     await expect(editButton).toBeVisible({ timeout: 10_000 });
     await editButton.click();
 
@@ -262,12 +257,14 @@ test.describe.serial("Advanced Assistants Management", () => {
 
     // Configuración de plugins (integrado en main view)
     // Entrar en modo edición primero
-    const editButton = page.getByRole("button", { name: /^edit$/i }).first();
+    const editButton = page.getByRole("tab", { name: /^configure$/i }).first();
     await expect(editButton).toBeVisible({ timeout: 10_000 });
     await editButton.click();
 
     const form = page.locator("#assistant-form-main");
     await expect(form).toBeVisible({ timeout: 30_000 });
+    // Connector and processors live in the collapsed "Advanced" block
+    await page.locator("details:not([open]) > summary", { hasText: /advanced/i }).first().click().catch(() => {});
 
     const modelSelect = page
       .getByRole("combobox", { name: /model|Language Model/i })
@@ -311,7 +308,7 @@ test.describe.serial("Advanced Assistants Management", () => {
     await openAssistantDetail(page, baseAssistantName);
 
     // Entrar en modo edición para ver los valores correctamente
-    const editButton2 = page.getByRole("button", { name: /^edit$/i }).first();
+    const editButton2 = page.getByRole("tab", { name: /^configure$/i }).first();
     await expect(editButton2).toBeVisible({ timeout: 10_000 });
     await editButton2.click();
 
@@ -361,6 +358,8 @@ test.describe.serial("Advanced Assistants Management", () => {
 
     const form = page.locator("#assistant-form-main");
     await expect(form).toBeVisible({ timeout: 30_000 });
+    // Connector and processors live in the collapsed "Advanced" block
+    await page.locator("details:not([open]) > summary", { hasText: /advanced/i }).first().click().catch(() => {});
 
     // Caso: dejar nombre vacío y rellenar el resto
     await page.fill("#assistant-name", "");
@@ -388,9 +387,8 @@ test.describe.serial("Advanced Assistants Management", () => {
     let row;
     row = await findAssistantRow(page, baseAssistantName);
     
-    const deleteButton = row
-      .getByRole("button", { name: /delete/i })
-      .first();
+    await row.getByRole("button", { name: /actions/i }).first().click();
+    const deleteButton = page.getByRole("menuitem", { name: /delete/i }).first();
     await expect(deleteButton).toBeVisible({ timeout: 10_000 });
     await deleteButton.click();
 
@@ -412,7 +410,7 @@ test.describe.serial("Advanced Assistants Management", () => {
     }
 
     await expect(
-      page.locator(`tr:has-text("${timestamp}")`).first()
+      page.locator(`li:has-text("${timestamp}")`).first()
     ).not.toBeVisible({ timeout: 10_000 });
   });
 });

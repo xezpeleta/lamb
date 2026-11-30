@@ -1,5 +1,6 @@
 <script>
     import { showSession, sidebarBusy } from '$lib/stores/aacStore.svelte';
+    import { Alert, Badge, Button, Card, CopyField, Icon, Menu, PageHeader, Segmented, Spinner, Tabs } from '$lib/ui';
     import AssistantsList from '$lib/components/AssistantsList.svelte';
     import AssistantForm from '$lib/components/assistants/AssistantForm.svelte'; 
     import AssistantSharingModal from '$lib/components/assistants/AssistantSharingModal.svelte';
@@ -47,7 +48,6 @@
     import FilterBar from '$lib/components/common/FilterBar.svelte';
     import { processListData } from '$lib/utils/listHelpers';
     import { getAssistantMetadataObject, normalizeAssistantData } from '$lib/utils/assistantData';
-    import PromptTemplatesContent from '$lib/components/promptTemplates/PromptTemplatesContent.svelte';
     import AacTerminal from '$lib/components/aac/AacTerminal.svelte';
     import AssistantTests from '$lib/components/aac/AssistantTests.svelte';
     import { createSession } from '$lib/services/aacService';
@@ -283,9 +283,8 @@
         currentView = 'templates';
         startEditMode = false;
         // Navigate to assistants path with templates view query param
-        goto(`${base}/assistants?view=templates`, { replaceState: true });
-        // Load templates when switching to this view
-        loadAllUserTemplates();
+        // Prompt templates have their own section; old links keep working.
+        goto(`${base}/prompt-templates`, { replaceState: true });
     }
 
     /** Fetches assistant details */
@@ -887,718 +886,331 @@
         }
     });
 
+
+    // --- Presentation helpers ---
+    /** @param {string} key @param {string} fallback @param {Record<string, any>} [values] */
+    const t = (key, fallback, values) => (currentLocale ? $_(key, { default: fallback, values }) : fallback);
+    /** The name the teacher gave it, without the owner prefix the backend adds. */
+    let assistantName = $derived(selectedAssistantData?.name?.replace(/^\d+_/, '') || '');
+    let config = $derived(selectedAssistantData ? getAssistantMetadataObject(selectedAssistantData) : {});
+    let canSeeAnalysis = $derived(isOwner || $user.data?.role === 'admin');
+
+    // Five tabs; the sub-views LAMB LEGATUS and old links address (aacTab=...) map onto them.
+    /** @type {Record<string, string>} */
+    const TAB_OF = { properties: 'overview', aac: 'overview', edit: 'configure', chat: 'test', tests: 'test', share: 'share', analytics: 'activity', analysis: 'activity' };
+    let detailTab = $derived(TAB_OF[detailSubView] ?? 'overview');
+    let detailTabs = $derived([
+        { id: 'overview', label: t('assistants.detail.overviewTab', 'Overview') },
+        ...(isOwner ? [{ id: 'configure', label: t('assistants.detail.configureTab', 'Configure') }] : []),
+        { id: 'test', label: t('assistants.detail.testTab', 'Test') },
+        ...(canShare && (isOwner || canManageSharing) ? [{ id: 'share', label: t('assistants.detail.shareTab', 'Share') }] : []),
+        ...(canViewAnalytics || canSeeAnalysis ? [{ id: 'activity', label: t('assistants.detail.activityTab', 'Activity') }] : [])
+    ]);
+    /** @param {string} tab */
+    function selectDetailTab(tab) {
+        detailSubView = /** @type {any} */ ({ overview: 'properties', configure: 'edit', test: 'chat', share: 'share', activity: canViewAnalytics ? 'analytics' : 'analysis' }[tab] ?? 'properties');
+    }
+    let legatusSessions = $derived(aacTabs.filter((tab) => tab.assistantId === selectedAssistantData?.id));
+    let moreActions = $derived([
+        { id: 'export', label: t('common.export', 'Export'), disabled: isExporting },
+        ...(canDelete ? [{ id: 'delete', label: t('common.delete', 'Delete'), danger: true, separatorBefore: true }] : [])
+    ]);
+    /** @param {string} action */
+    function runMoreAction(action) {
+        if (action === 'export') handleExportRequest({ detail: { id: selectedAssistantData.id } });
+        else if (action === 'delete') handleDeleteRequest({ detail: { id: selectedAssistantData.id, name: selectedAssistantData.name, published: selectedAssistantData.published } });
+    }
+    const notSpecified = () => t('common.notSpecified', 'Not specified');
 </script>
+
 {#if selectedAssistantData && !loadingDetail && !detailError && currentView === 'detail' && !['tests', 'analytics', 'analysis', 'edit', 'chat'].includes(detailSubView)}
 <span hidden data-aac-resource="assistant" data-aac-id={selectedAssistantData.id} data-aac-tab={detailSubView}></span>
 {/if}
 
-
-<h1 class="text-3xl font-bold mb-4 text-brand">{currentLocale ? $_('assistants.title') : 'Learning Assistants'}</h1>
-
-<!-- Tabs/View Navigation -->
-<div class="mb-6 border-b border-gray-200">
-    <nav class="-mb-px flex space-x-4" aria-label="Tabs">
-        <!-- Create View Button - Primary CTA, placed first -->
-        <button
-            class="whitespace-nowrap py-2.5 px-4 font-medium text-sm rounded-lg transition-all duration-150 inline-flex items-center gap-1.5 {currentView === 'create' ? 'bg-brand text-white shadow-md' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm hover:shadow-md'}"
-            style={currentView === 'create' ? 'background-color: #2271b3;' : ''}
-            onclick={showCreateForm}
-        >
-            <!-- Plus icon -->
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-            </svg>
-            {currentLocale ? $_('assistants.createAssistantTab') : 'Create Assistant'}
-        </button>
-        <!-- Separator -->
-        <div class="h-6 w-px bg-gray-300 mx-1"></div>
-        <!-- List View Button (Acts like a tab) -->
-        <button
-            class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm rounded-t-md transition-colors duration-150 {currentView === 'list' ? 'bg-brand text-white border-brand' : 'border-transparent text-gray-800 hover:text-gray-900 hover:border-gray-400'}"
-            style={currentView === 'list' ? 'background-color: #2271b3; color: white; border-color: #2271b3;' : ''}
-            onclick={showList} 
-        >
-            {currentLocale ? $_('assistants.myAssistantsTab') : 'My Assistants'}
-        </button>
-        <!-- Shared with Me View Button -->
-        <button
-            class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm rounded-t-md transition-colors duration-150 {currentView === 'shared' ? 'bg-brand text-white border-brand' : 'border-transparent text-gray-800 hover:text-gray-900 hover:border-gray-400'}"
-            style={currentView === 'shared' ? 'background-color: #2271b3; color: white; border-color: #2271b3;' : ''}
-            onclick={showSharedAssistants}
-        >
-            {currentLocale ? $_('assistants.sharedWithMeTab') : 'Shared with Me'}
-        </button>
-        <!-- Prompt Templates View Button -->
-        <button
-            class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm rounded-t-md transition-colors duration-150 {currentView === 'templates' ? 'bg-brand text-white border-brand' : 'border-transparent text-gray-800 hover:text-gray-900 hover:border-gray-400'}"
-            style={currentView === 'templates' ? 'background-color: #2271b3; color: white; border-color: #2271b3;' : ''}
-            onclick={showTemplates}
-        >
-            {currentLocale ? $_('promptTemplates.title', { default: 'Prompt Templates' }) : 'Prompt Templates'}
-        </button>
-        <!-- OpenWebUI Tab (External Link) - Moved to the right -->
-        {#if $user.owiUrl}
-        <a
-            href={$user.owiUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm rounded-t-md transition-colors duration-150 border-transparent text-gray-800 hover:text-gray-900 hover:border-gray-400 inline-flex items-center gap-1"
-        >
-            {currentLocale ? $_('nav.openWebUI', { default: 'OpenWebUI' }) : 'OpenWebUI'}
-            <!-- External link icon - larger size -->
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-            </svg>
-        </a>
-        {/if}
-        <!-- Detail View Tab (Only visible when active) -->
-        {#if currentView === 'detail' && (selectedAssistantData || loadingDetail)}
-             <div class="relative">
-                <!-- Simplified Detail Tab Button (No Dropdown) -->
-                <button
-                    class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm rounded-t-md bg-brand text-white border-brand cursor-default" 
-                    style='background-color: #2271b3; color: white; border-color: #2271b3;'
-                    disabled
-                >
-                    {currentLocale ? $_('assistants.detailViewTab') : 'Assistant Detail'}
-                    {#if selectedAssistantData} ({selectedAssistantData.name?.replace(/^\d+_/, '') || '...'}){/if}
-                </button>
-             </div>
-        {/if}
-    </nav>
-</div>
-
-<!-- Conditional Content Rendering -->
-{#if currentView === 'list'}
-    <div class="mt-6">
-        <div class="bg-white shadow rounded-lg p-4 border border-gray-200">
-            {#key $page.url.searchParams.get('aacRequest')}
-            <AssistantsList
-               on:delete={handleDeleteRequest}
-               on:export={handleExportRequest}
-            />
-            {/key}
-        </div>
+{#snippet fact(/** @type {string} */ label, /** @type {any} */ value)}
+    <div class="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-1.5 text-sm">
+        <dt class="text-muted">{label}</dt>
+        <dd class="min-w-0 break-words text-ink">{value || notSpecified()}</dd>
     </div>
+{/snippet}
+
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
+{#if currentView === 'list' || currentView === 'shared'}
+    <PageHeader title={t('assistants.title', 'Learning Assistants')}>
+        {#snippet actions()}
+            {#if $user.owiUrl}
+                <Button href={$user.owiUrl} target="_blank" rel="noopener noreferrer">{t('nav.openWebUI', 'OpenWebUI')}<Icon name="external" size={15} /></Button>
+            {/if}
+            <Button variant="primary" onclick={showCreateForm}><Icon name="plus" />{t('assistants.createAssistantTab', 'Create Assistant')}</Button>
+        {/snippet}
+    </PageHeader>
+    <Tabs
+        label={t('assistants.title', 'Learning Assistants')}
+        tabs={[{ id: 'list', label: t('assistants.myAssistantsTab', 'My Assistants') }, { id: 'shared', label: t('assistants.sharedWithMeTab', 'Shared with Me') }]}
+        value={currentView}
+        onchange={(id) => (id === 'shared' ? showSharedAssistants() : showList())}
+    />
+    {#if currentView === 'list'}
+        {#key $page.url.searchParams.get('aacRequest')}
+        <AssistantsList on:delete={handleDeleteRequest} on:export={handleExportRequest} />
+        {/key}
+    {:else}
+        <AssistantsList showShared={true} on:delete={handleDeleteRequest} on:export={handleExportRequest} />
+    {/if}
 {:else if currentView === 'create'}
+    <PageHeader title={t('assistants.createAssistantTab', 'Create Assistant')} crumbs={[{ label: t('assistants.title', 'Learning Assistants'), href: `${base}/assistants` }]} />
     <!-- Pass null to indicate creation mode -->
     <AssistantForm assistant={null} onFormSuccess={handleAssistantCreated} />
 {:else if currentView === 'detail'}
-    <!-- Detail View Sub-Tabs -->
-    <div class="mb-4 border-b border-gray-300 flex flex-wrap gap-1">
-        <button
-            class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'properties' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-            onclick={() => detailSubView = 'properties'}
-        >
-            {currentLocale ? $_('assistants.detail.propertiesTab', { default: 'Properties' }) : 'Properties'}
-        </button>
-        {#if isOwner}
-            <button
-                class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'edit' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-                onclick={() => detailSubView = 'edit'}
-            >
-                {currentLocale ? $_('assistants.detail.editTab', { default: 'Edit' }) : 'Edit'}
-            </button>
-        {/if}
-        {#if canShare && (isOwner || canManageSharing)}
-            <button
-                class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'share' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-                onclick={() => detailSubView = 'share'}
-            >
-                {currentLocale ? $_('assistants.detail.shareTab', { default: 'Share' }) : 'Share'}
-            </button>
-        {/if}
-        <button
-            class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'chat' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-            onclick={() => detailSubView = 'chat'}
-        >
-            {currentLocale ? $_('assistants.detail.chatTab', { default: 'Chat' }) : 'Chat'} 
-            {#if selectedAssistantData && selectedAssistantData.name}
-                {currentLocale ? $_('assistants.detail.chatWith', { default: 'with' }) : 'with'} {selectedAssistantData.name.replace(/^\d+_/, '')}
-            {/if}
-        </button>
-        {#if canViewAnalytics}
-            <button
-                class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'analytics' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-                onclick={() => detailSubView = 'analytics'}
-            >
-                {currentLocale ? $_('assistants.detail.activityTab', { default: 'Activity' }) : 'Activity'}
-            </button>
-        {/if}
-        {#if isOwner || $user.data?.role === 'admin'}
-            <button class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'analysis' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}" onclick={() => detailSubView = 'analysis'}>
-                {$_('assistants.detail.analysisTab', {default: 'Activity analysis'})}
-            </button>
-        {/if}
-        {#if isOwner}
-            <button
-                class="py-2 px-4 text-sm font-medium rounded-t-md {detailSubView === 'tests' ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-                onclick={() => detailSubView = 'tests'}
-            >
-                Tests
-            </button>
-        {/if}
-
-        <!-- AAC session tabs (if any are open for this assistant) -->
-        {#each aacTabs.filter(t => t.assistantId === selectedAssistantData?.id) as tab}
-            <button
-                class="group py-2 px-4 text-sm font-medium rounded-t-md flex items-center gap-1 {detailSubView === 'aac' && activeAacSessionId === tab.id ? 'bg-gray-100 border border-b-0 border-gray-300 text-brand' : 'text-gray-600 hover:text-gray-800'}"
-                onclick={() => switchToAacTab(tab.id)}
-            >
-                🤖 <span class="max-w-[120px] truncate">{tab.title}</span>
-                <span
-                    role="button"
-                    tabindex="0"
-                    onclick={(e) => { e.stopPropagation(); closeTab(tab.id); if (activeAacSessionId === tab.id) detailSubView = 'properties'; }}
-                    onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); closeTab(tab.id); if (activeAacSessionId === tab.id) detailSubView = 'properties'; }}}
-                    class="ml-1 opacity-0 group-hover:opacity-60 hover:opacity-100 text-xs cursor-pointer"
-                    title="Close session"
-                >✕</span>
-            </button>
-        {/each}
-
-
-    </div>
-
-    <!-- Wrapper for Detail Content -->
-    <div class="bg-white shadow rounded-lg border border-gray-200"> 
-    {#if loadingDetail}
-        <p>{currentLocale ? $_('assistants.loadingDetail') : 'Loading assistant details...'}</p>
-    {:else if detailError}
-        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-            <strong class="font-bold">{currentLocale ? $_('assistants.errorTitle') : 'Error:'}</strong>
-            <span class="block sm:inline">{detailError}</span>
-            <button class="ml-4 underline" onclick={showList}>{currentLocale ? $_('common.backToList') : 'Back to list'}</button>
-        </div>
-    {:else if selectedAssistantData}
-        <!-- Render content based on the active sub-tab -->
-        {#if detailSubView === 'properties'}
-            <!-- Header for Properties View -->
-            <!-- Add key based on assistant ID to force re-render when data changes -->
-            {#key selectedAssistantData?.id}
-            
-            <!-- Read-only banner for admin/org-admin viewing other user's assistant -->
-            {#if !isOwner && accessLevel === 'read_only'}
-                <div class="bg-amber-50 border-b border-amber-200 px-6 py-2 flex items-center gap-2">
-                    <svg class="w-4 h-4 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span class="text-sm text-amber-700">
-                        {currentLocale ? $_('assistants.detail.readOnlyBanner', { default: 'Read-only view — This assistant belongs to {owner}', values: { owner: selectedAssistantData?.owner || '' } }) : `Read-only view — This assistant belongs to ${selectedAssistantData?.owner || ''}`}
-                    </span>
-                </div>
-            {/if}
-            
-            <div class="flex justify-between items-center px-6 py-4 border-b border-gray-200">
-                <h2 class="text-xl font-semibold text-gray-800">
-                    {currentLocale ? $_('assistants.detail.propertiesTitle', { default: 'Assistant Properties' }) : 'Assistant Properties'}
-                </h2>
-                <div class="flex space-x-2">
-                    {#if isOwner}
-                        <!-- Edit Button (Owner Only) -->
-                        <button 
-                            type="button" 
-                            class="px-3 py-1 text-sm font-medium rounded text-indigo-600 bg-white border border-indigo-600 hover:bg-indigo-100 transition-colors"
-                            onclick={() => detailSubView = 'edit'}
-                        >
-                            {currentLocale ? $_('common.edit', { default: 'Edit' }) : 'Edit'}
-                        </button>
-                    {/if}
-                    
-                    
-                    <!-- Export Button -->
-                    <button 
-                        type="button" 
-                        class="px-3 py-1 text-sm font-medium rounded bg-green-600 text-white hover:bg-green-700 transition-colors"
-                        onclick={() => handleExportRequest({ detail: { id: selectedAssistantData.id } })}
-                        disabled={isExporting && exportingId === selectedAssistantData.id} 
-                    >
-                        {#if isExporting && exportingId === selectedAssistantData.id}
-                             <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                             {currentLocale ? $_('common.exporting', { default: 'Exporting...' }) : 'Exporting...'}
-                        {:else}
-                            {currentLocale ? $_('common.export', { default: 'Export' }) : 'Export'}
-                        {/if}
-                    </button>
-                    
-                    {#if isOwner}
-                        <!-- Publish/Unpublish Button (Owner Only) -->
-                        <button 
-                            type="button" 
-                            class={`px-3 py-1 text-sm font-medium rounded text-white transition-colors ${selectedAssistantData?.published 
-                                ? 'bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-400 disabled:cursor-not-allowed' 
-                                : 'bg-green-600 hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed'}`}
-                            onclick={handlePublishToggle}
-                            disabled={isPublishing} 
-                        >
-                            {#if isPublishing}
-                               <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                               {currentLocale ? $_('common.updating', { default: 'Updating...' }) : 'Updating...'}
-                            {:else if selectedAssistantData?.published}
-                                {currentLocale ? $_('common.unpublish', { default: 'Unpublish' }) : 'Unpublish'}
-                            {:else}
-                                {currentLocale ? $_('common.publish', { default: 'Publish' }) : 'Publish'} 
-                            {/if}
-                        </button>
-                    {/if}
-                    
-                    {#if canDelete}
-                        <!-- Delete Button (Owner or System Admin) -->
-                        <button 
-                            type="button" 
-                            class="px-3 py-1 text-sm font-medium rounded bg-red-600 text-white hover:bg-red-700 transition-colors"
-                            onclick={() => handleDeleteRequest({ detail: { id: selectedAssistantData.id, name: selectedAssistantData.name, published: selectedAssistantData.published }})}
-                        >
-                            {currentLocale ? $_('common.delete') : 'Delete'}
-                        </button>
-                    {/if}
-                </div>
-            </div>
-            
-            <!-- Flex container for Form and LTI/Config Box -->
-            <div class="flex flex-col md:flex-row md:space-x-6 px-6 py-4">
-                <!-- Main Details Display (Read-only) -->
-                <div class="flex-grow md:w-2/3 space-y-4">
-                    <!-- Name -->
-                    <div>
-                        <div class="block text-sm font-medium text-gray-700">{$_('assistants.form.name.label')} <span class="text-red-600">*</span></div>
-                        <div class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 cursor-not-allowed sm:text-sm text-gray-900">
-                            {selectedAssistantData.name?.replace(/^\d+_/, '') || (currentLocale ? $_('common.notAvailable', { default: 'N/A' }) : 'N/A')}
-                        </div>
-                    </div>
-                    <!-- Description -->
-                    <div>
-                        <div class="block text-sm font-medium text-gray-700">{$_('assistants.form.description.label', { default: 'Description' })}</div>
-                        <div class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 sm:text-sm min-h-[6em] whitespace-pre-wrap select-text cursor-text text-gray-900">
-                            {selectedAssistantData.description || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                        </div>
-                    </div>
-                     <!-- System Prompt -->
-                    <div>
-                        <div class="block text-sm font-medium text-gray-700">{$_('assistants.form.systemPrompt.label', { default: 'System Prompt' })}</div>
-                        <div class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-100 sm:text-sm min-h-[8em] whitespace-pre-wrap select-text cursor-text text-gray-900">
-                            {selectedAssistantData.system_prompt || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                        </div>
-                    </div>
-                    <!-- Prompt Template -->
-                    <div>
-                        <div class="block text-sm font-medium text-gray-700">{$_('assistants.form.promptTemplate.label', { default: 'Prompt Template' })}</div>
-                        <div class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-md shadow-sm bg-gray-100 sm:text-sm max-h-96 overflow-y-auto whitespace-pre-wrap select-text cursor-text text-gray-900">
-                            {selectedAssistantData.prompt_template || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                        </div>
-                    </div>
-
-                    <!-- Selected Rubric (if rubric_rag) - Moved here below prompt template -->
-                    {#if selectedAssistantData}
-                        {@const apiCallback = getAssistantMetadataObject(selectedAssistantData)}
-                        {#if apiCallback.rag_processor === 'rubric_rag'}
-                            <div class="mt-6 pt-6 border-t border-gray-200">
-                                <div class="block text-sm font-medium text-gray-700 mb-2">{$_('assistants.form.rubric.selectedLabel', { default: 'Selected Rubric' })}</div>
-                                {#if loadingRubric}
-                                    <div class="bg-white border border-gray-200 p-3 rounded-md text-gray-500 italic text-sm">
-                                        {$_('assistants.form.rubric.loading', { default: 'Loading rubric...' })}
-                                    </div>
-                                {:else if rubricError}
-                                    <div class="bg-red-50 border border-red-200 p-3 rounded-md text-red-600 text-sm">
-                                        <strong>{$_('assistants.form.rubric.error', { default: 'Error loading rubric:' })}</strong> {rubricError}
-                                    </div>
-                                {:else if rubricMarkdown}
-                                    <div class="bg-white border border-gray-300 rounded-md p-4">
-                                        <!-- Rubric metadata -->
-                                        <div class="mb-3 pb-3 border-b border-gray-200">
-                                            <div class="text-xs text-gray-600 space-y-1">
-                                                <div>
-                                                    <span class="font-medium">{$_('assistants.form.rubric.id', { default: 'Rubric ID:' })}</span> 
-                                                    <code class="ml-1 text-xs bg-gray-100 px-1 py-0.5 rounded">{apiCallback.rubric_id || 'N/A'}</code>
-                                                </div>
-                                                <div>
-                                                    <span class="font-medium">{$_('assistants.form.rubric.format.label', { default: 'Format:' })}</span> 
-                                                    <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
-                                                        {apiCallback.rubric_format || 'markdown'}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <!-- Rubric Markdown Content in collapsible -->
-                                        <details open>
-                                            <summary class="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-800 mb-2">
-                                                {$_('assistants.form.rubric.viewRubric', { default: 'View Rubric Content' })}
-                                            </summary>
-                                            <div class="mt-3 p-4 bg-gray-50 border border-gray-200 rounded max-h-96 overflow-y-auto">
-                                                <pre class="text-xs whitespace-pre-wrap font-mono text-gray-800">{rubricMarkdown}</pre>
-                                            </div>
-                                        </details>
-                                    </div>
-                                {:else}
-                                    <div class="bg-white border border-gray-200 p-3 rounded-md text-gray-500 italic text-sm">
-                                        {apiCallback.rubric_id || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                                    </div>
-                                {/if}
-                            </div>
-                        {/if}
-                    {/if}
-                </div>
-
-                <!-- Right Column: LTI and Configuration -->
-                {#if selectedAssistantData}
-                    <div class="md:w-1/3 mt-6 md:mt-0 space-y-4"> 
-                        <!-- LTI Publish Details (Conditional) -->
-                        {#if selectedAssistantData.published}
-                            <div class="p-4 border border-blue-200 rounded bg-blue-50">
-                                <h3 class="text-lg font-semibold text-blue-800 mb-2">
-                                    {currentLocale ? $_('assistants.detail.ltiTitle', { default: 'LTI Publish Details' }) : 'LTI Publish Details'}
-                                </h3>
-                                {console.log('Checking selectedAssistantData for LTI box:', selectedAssistantData)}
-                                <div class="space-y-1 text-sm text-blue-700 break-words">
-                                    <div>
-                                        <span class="font-medium">{currentLocale ? $_('assistants.detail.ltiAssistantName', { default: 'Assistant Name' }) : 'Assistant Name'}:</span> 
-                                        <code class="ml-1 bg-blue-100 px-1 rounded">{selectedAssistantData.name}</code>
-                                    </div>
-                                    <div>
-                                        <span class="font-medium">{currentLocale ? $_('assistants.detail.ltiModelId', { default: 'Model ID' }) : 'Model ID'}:</span> 
-                                        <code class="ml-1 bg-blue-100 px-1 rounded">{selectedAssistantData.id}</code>
-                                    </div>
-                                    <div>
-                                        <span class="font-medium">{currentLocale ? $_('assistants.detail.ltiToolUrl', { default: 'Tool URL' }) : 'Tool URL'}:</span> 
-                                        <code class="ml-1 bg-blue-100 px-1 rounded">{lambServerUrl}/lamb/v1/lti_users/lti</code>
-                                    </div>
-                                    <div>
-                                        <span class="font-medium">{currentLocale ? $_('assistants.detail.ltiConsumerKey', { default: 'Consumer Key' }) : 'Consumer Key'}:</span> 
-                                        <code class="ml-1 bg-blue-100 px-1 rounded">{selectedAssistantData.oauth_consumer_name || (currentLocale ? $_('common.notAvailable', { default: 'N/A' }) : 'N/A')}</code>
-                                    </div>
-                                    <div>
-                                        <span class="font-medium">{currentLocale ? $_('assistants.detail.ltiSecret', { default: 'Secret' }) : 'Secret'}:</span> 
-                                        <code class="ml-1 bg-blue-100 px-1 rounded">ASK ADMIN FOR THE SECRET</code>
-                                    </div>
-                                </div>
-                            </div>
-                        {/if}
-                        
-                        <!-- Configuration Section -->
-                        <div class="p-4 border border-gray-200 rounded bg-gray-50">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-2">
-                                {currentLocale ? $_('assistants.detail.configuration', { default: 'Configuration' }) : 'Configuration'}
-                            </h3>
-
-                            <!-- Parse metadata -->
-                            {#if selectedAssistantData}
-                                {@const apiCallback = getAssistantMetadataObject(selectedAssistantData)}
-
-                                <div class="space-y-3 text-sm">
-                                    <!-- Prompt Processor -->
-                                    <div>
-                                        <div class="font-medium text-gray-700 mb-1">
-                                            {currentLocale ? $_('assistants.form.promptProcessor.label', { default: 'Prompt Processor' }) : 'Prompt Processor'}
-                                        </div>
-                                        <div class="bg-white border border-gray-200 p-2 rounded">
-                                            {apiCallback.prompt_processor || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                                        </div>
-                                    </div>
-
-                                    <!-- Connector -->
-                                    <div>
-                                        <div class="font-medium text-gray-700 mb-1">
-                                            {currentLocale ? $_('assistants.form.connector.label', { default: 'Connector' }) : 'Connector'}
-                                        </div>
-                                        <div class="bg-white border border-gray-200 p-2 rounded">
-                                            {apiCallback.connector || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                                        </div>
-                                    </div>
-
-                                    <!-- Language Model -->
-                                    <div>
-                                        <div class="font-medium text-gray-700 mb-1">
-                                            {currentLocale ? $_('assistants.form.llm.label', { default: 'Language Model (LLM)' }) : 'Language Model (LLM)'}
-                                        </div>
-                                        <div class="bg-white border border-gray-200 p-2 rounded">
-                                            {apiCallback.llm || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                                        </div>
-                                    </div>
-
-                                    <!-- Vision Capability -->
-                                    <div>
-                                        <div class="font-medium text-gray-700 mb-1">
-                                            {currentLocale ? $_('assistants.form.vision.label', { default: 'Vision Capability' }) : 'Vision Capability'}
-                                        </div>
-                                        <div class="bg-white border border-gray-200 p-2 rounded">
-                                            {#if apiCallback.capabilities?.vision}
-                                                <span class="inline-flex items-center text-green-800">
-                                                    <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
-                                                    </svg>
-                                                    {currentLocale ? $_('assistants.form.vision.enabled', { default: 'Enabled' }) : 'Enabled'}
-                                                </span>
-                                            {:else}
-                                                <span class="text-gray-500">
-                                                    {currentLocale ? $_('assistants.form.vision.disabled', { default: 'Disabled' }) : 'Disabled'}
-                                                </span>
-                                            {/if}
-                                        </div>
-                                    </div>
-
-                                    <!-- Image Generation Capability -->
-                                    <div>
-                                        <div class="font-medium text-gray-700 mb-1">
-                                            Image Generation
-                                        </div>
-                                        <div class="bg-white border border-gray-200 p-2 rounded">
-                                            {#if apiCallback.capabilities?.image_generation}
-                                                <span class="inline-flex items-center text-green-800">
-                                                    <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
-                                                    </svg>
-                                                    Enabled
-                                                </span>
-                                            {:else}
-                                                <span class="text-gray-500">
-                                                    Disabled
-                                                </span>
-                                            {/if}
-                                        </div>
-                                    </div>
-
-                                    <!-- RAG Processor -->
-                                    <div>
-                                        <div class="font-medium text-gray-700 mb-1">
-                                            {currentLocale ? $_('assistants.form.ragProcessor.label', { default: 'RAG Processor' }) : 'RAG Processor'}
-                                        </div>
-                                        <div class="bg-white border border-gray-200 p-2 rounded">
-                                            {apiCallback.rag_processor?.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                                        </div>
-                                    </div>
-                                    
-                                    <!-- Conditional RAG Options -->
-                                    {#if apiCallback.rag_processor && apiCallback.rag_processor !== 'no_rag'}
-                                        <div class="pt-3 mt-3 border-t border-gray-300 space-y-3">
-                                            <h4 class="text-md font-medium text-gray-700">{$_('assistants.form.ragOptions.title', { default: 'RAG Options' })}</h4>
-                                            
-                                            <!-- RAG Top K (Hide if single_file_rag or rubric_rag) -->
-                                            {#if apiCallback.rag_processor !== 'single_file_rag' && apiCallback.rag_processor !== 'rubric_rag'}
-                                                <div>
-                                                    <div class="font-medium text-gray-700 mb-1">{$_('assistants.form.ragTopK.label', { default: 'RAG Top K' })}</div>
-                                                    <div class="bg-white border border-gray-200 p-2 rounded w-24 text-center">
-                                                        {selectedAssistantData.RAG_Top_k ?? 3}
-                                                    </div>
-                                                </div>
-                                            {/if}
-
-                                            <!-- Knowledge bases for all collection-based RAG processors -->
-                                            {#if isKbBasedRag(apiCallback.rag_processor)}
-                                                <div>
-                                                    <div class="font-medium text-gray-700 mb-1">{$_('assistants.form.knowledgeBases.label', { default: 'Knowledge Bases' })}</div>
-                                                    {#if loadingKnowledgeBases}
-                                                        <div class="bg-white border border-gray-200 p-2 rounded text-gray-500 italic">
-                                                            {$_('assistants.form.knowledgeBases.loading', { default: 'Loading...' })}
-                                                        </div>
-                                                    {:else if knowledgeBaseError}
-                                                         <div class="bg-red-50 border border-red-200 p-2 rounded text-red-600 italic">
-                                                             {$_('assistants.form.knowledgeBases.error', { default: 'Error loading KBs' })}
-                                                         </div>
-                                                    {:else if selectedAssistantData.RAG_collections}
-                                                        <div class="bg-white border border-gray-200 p-2 rounded space-y-1">
-                                                            {#each selectedAssistantData.RAG_collections.split(',') as kbId}
-                                                                {@const kb = accessibleKnowledgeBases.find(k => k.id === kbId)}
-                                                                <span class="inline-block bg-gray-200 rounded px-2 py-0.5 text-xs font-medium text-gray-700">
-                                                                    {kb ? kb.name : `${kbId} (Not Found)`}
-                                                                </span>
-                                                            {/each}
-                                                        </div>
-                                                    {:else}
-                                                        <div class="bg-white border border-gray-200 p-2 rounded text-gray-500 italic">
-                                                            {$_('common.none', { default: 'None' })}
-                                                        </div>
-                                                    {/if}
-                                                </div>
-                                            {/if}
-
-                                            <!-- Selected File (if single_file_rag) -->
-                                            {#if apiCallback.rag_processor === 'single_file_rag'}
-                                                <div>
-                                                    <div class="font-medium text-gray-700 mb-1">{$_('assistants.form.singleFile.selectedLabel', { default: 'Selected File' })}</div>
-                                                    <div class="bg-white border border-gray-200 p-2 rounded break-all">
-                                                        {apiCallback.file_path || (currentLocale ? $_('common.notSpecified', { default: 'Not specified' }) : 'Not specified')}
-                                                    </div>
-                                                </div>
-                                            {/if}
-                                        </div>
-                                    {/if}
-                                </div>
-                            {/if}
-                        </div>
-                    </div>
-                {/if}
-            </div>
-            
-            <!-- Creation / Update Dates at Bottom -->
+    <PageHeader
+        title={assistantName || t('assistants.detailViewTab', 'Assistant Detail')}
+        description={selectedAssistantData?.description || ''}
+        crumbs={[{ label: t('assistants.title', 'Learning Assistants'), href: `${base}/assistants` }]}
+    >
+        {#snippet meta()}
             {#if selectedAssistantData}
-                <div class="px-6 py-4 border-t border-gray-200 mt-6">
-                    <div class="flex flex-col sm:flex-row sm:space-x-8 text-sm text-gray-600">
-                        <div>
-                            <span class="font-medium text-gray-700">{currentLocale ? $_('assistants.detail.created', { default: 'Created:' }) : 'Created:'}</span>
-                            <span class="ml-2">{formatDateForTable(selectedAssistantData.created_at)}</span>
-                        </div>
-                        <div>
-                            <span class="font-medium text-gray-700">{currentLocale ? $_('assistants.detail.updated', { default: 'Updated:' }) : 'Updated:'}</span>
-                            <span class="ml-2">{formatDateForTable(selectedAssistantData.updated_at)}</span>
-                        </div>
-                    </div>
+                {#if selectedAssistantData.published}
+                    <Badge tone="success" dot>{t('assistants.status.published', 'Published')}</Badge>
+                {:else}
+                    <Badge dot>{t('assistants.status.unpublished', 'Unpublished')}</Badge>
+                {/if}
+            {/if}
+        {/snippet}
+        {#snippet actions()}
+            {#if selectedAssistantData}
+                {#if isOwner}
+                    <Button variant={selectedAssistantData.published ? 'secondary' : 'primary'} onclick={handlePublishToggle} disabled={isPublishing}>
+                        {#if isPublishing}
+                            <Spinner />{t('common.updating', 'Updating...')}
+                        {:else if selectedAssistantData.published}
+                            {t('common.unpublish', 'Unpublish')}
+                        {:else}
+                            {t('common.publish', 'Publish')}
+                        {/if}
+                    </Button>
+                {/if}
+                <Menu label={t('assistants.table.actions', 'Actions')} items={moreActions} onselect={runMoreAction} />
+            {/if}
+        {/snippet}
+    </PageHeader>
+
+    {#if loadingDetail}
+        <p class="text-sm text-muted" role="status">{t('assistants.loadingDetail', 'Loading assistant details...')}</p>
+    {:else if detailError}
+        <Alert tone="danger" title={t('assistants.errorTitle', 'Error:')}>
+            {detailError}
+            {#snippet actions()}<Button size="sm" onclick={showList}>{t('common.backToList', 'Back to list')}</Button>{/snippet}
+        </Alert>
+    {:else if selectedAssistantData}
+        {#if !isOwner && accessLevel === 'read_only'}
+            <Alert tone="warn">{t('assistants.detail.readOnlyBanner', 'Read-only view — This assistant belongs to {owner}', { owner: selectedAssistantData?.owner || '' })}</Alert>
+        {/if}
+
+        <Tabs label={assistantName} tabs={detailTabs} value={detailTab} onchange={selectDetailTab} />
+
+        {#if detailTab === 'overview'}
+            {#key selectedAssistantData?.id}
+            {#if legatusSessions.length}
+                <div class="flex flex-wrap items-center gap-2">
+                    {#each legatusSessions as session (session.id)}
+                        <span class="inline-flex items-center rounded-lg bg-ai-soft text-sm font-semibold text-ai">
+                            <button type="button" class="inline-flex cursor-pointer items-center gap-1.5 py-1 pr-1 pl-2.5 hover:underline" onclick={() => showSession(session.id)}>
+                                <Icon name="spark" size={15} /><span class="max-w-48 truncate">{session.title}</span>
+                            </button>
+                            <button type="button" class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg hover:bg-ai/10" title="Close session" aria-label="Close session" onclick={() => closeTab(session.id)}>
+                                <Icon name="close" size={14} />
+                            </button>
+                        </span>
+                    {/each}
                 </div>
             {/if}
-            {/key}
 
-        {:else if detailSubView === 'edit'}
-            <!-- Edit View -->
-            <div class="px-6 py-4">
-                <div class="mb-6 pb-4 border-b border-gray-200">
-                    <h2 class="text-xl font-semibold text-gray-800">
-                        {currentLocale ? $_('assistants.detail.editTitle', { default: 'Edit Assistant' }) : 'Edit Assistant'}
-                    </h2>
+            <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <div class="flex min-w-0 flex-col gap-5">
+                    <Card title={$_('assistants.form.systemPrompt.label', { default: 'System Prompt' })}>
+                        <p class="max-h-96 overflow-y-auto text-sm whitespace-pre-wrap text-ink select-text">{selectedAssistantData.system_prompt || notSpecified()}</p>
+                    </Card>
+
+                    <Card title={$_('assistants.form.promptTemplate.label', { default: 'Prompt Template' })}>
+                        <p class="max-h-96 overflow-y-auto rounded-lg bg-canvas px-3 py-2 font-mono text-xs whitespace-pre-wrap text-ink select-text">{selectedAssistantData.prompt_template || notSpecified()}</p>
+                    </Card>
+
+                    {#if config.rag_processor === 'rubric_rag'}
+                        <Card title={$_('assistants.form.rubric.selectedLabel', { default: 'Selected Rubric' })}>
+                            {#if loadingRubric}
+                                <p class="text-sm text-muted" role="status">{$_('assistants.form.rubric.loading', { default: 'Loading rubric...' })}</p>
+                            {:else if rubricError}
+                                <Alert tone="danger" title={$_('assistants.form.rubric.error', { default: 'Error loading rubric:' })}>{rubricError}</Alert>
+                            {:else if rubricMarkdown}
+                                <dl>
+                                    {@render fact($_('assistants.form.rubric.id', { default: 'Rubric ID:' }), config.rubric_id || 'N/A')}
+                                    {@render fact($_('assistants.form.rubric.format.label', { default: 'Format:' }), config.rubric_format || 'markdown')}
+                                </dl>
+                                <details open class="mt-2">
+                                    <summary class="cursor-pointer text-sm font-semibold text-accent">{$_('assistants.form.rubric.viewRubric', { default: 'View Rubric Content' })}</summary>
+                                    <pre class="mt-2 max-h-96 overflow-y-auto rounded-lg bg-canvas p-3 font-mono text-xs whitespace-pre-wrap text-ink">{rubricMarkdown}</pre>
+                                </details>
+                            {:else}
+                                <p class="text-sm text-muted">{config.rubric_id || notSpecified()}</p>
+                            {/if}
+                        </Card>
+                    {/if}
                 </div>
-                
-                <!-- Assistant Form -->
-                <div class="w-full">
-                    <AssistantForm 
-                        assistant={selectedAssistantData}
-                        onFormSuccess={() => {
-                            // Refresh the assistant data after successful update with forceRefresh
-                            fetchAssistantDetail(selectedAssistantData.id, true);
-                            detailSubView = 'properties'; // Switch back to properties view
-                        }}
-                        onCancel={() => {
-                            // Switch back to properties view when user cancels
-                            detailSubView = 'properties';
-                        }}
-                    />
-                </div>
-            </div>
-        {:else if detailSubView === 'share'}
-            <!-- Share Tab Content - Clean List View -->
-            <div class="px-6 py-6">
-                <div class="mb-4">
-                    <h2 class="text-xl font-semibold text-gray-800 mb-2">
-                        {currentLocale ? $_('assistants.sharing.title', { default: 'Shared Users' }) : 'Shared Users'}
-                    </h2>
-                    <p class="text-sm text-gray-600 mb-4">
-                        {currentLocale ? $_('assistants.sharing.description', { default: 'Manage who has access to this assistant' }) : 'Manage who has access to this assistant'}
+
+                <div class="flex min-w-0 flex-col gap-5">
+                    <Card title={t('assistants.detail.ltiTitle', 'LTI Publish Details')}>
+                        {#if selectedAssistantData.published}
+                            <div class="flex flex-col gap-3">
+                                <p class="text-sm text-muted">{t('assistants.detail.ltiHelp', 'Create an External tool activity in your LMS and paste these values.')}</p>
+                                <CopyField label={t('assistants.detail.ltiToolUrl', 'Tool URL')} value={`${lambServerUrl}/lamb/v1/lti_users/lti`} />
+                                <CopyField label={t('assistants.detail.ltiConsumerKey', 'Consumer Key')} value={selectedAssistantData.oauth_consumer_name || t('common.notAvailable', 'N/A')} />
+                                <CopyField label={t('assistants.detail.ltiAssistantName', 'Assistant Name')} value={selectedAssistantData.name} />
+                                <CopyField label={t('assistants.detail.ltiModelId', 'Model ID')} value={String(selectedAssistantData.id)} />
+                                <p class="text-sm text-muted"><span class="font-semibold text-ink">{t('assistants.detail.ltiSecret', 'Secret')}:</span> {t('assistants.detail.ltiSecretHint', 'Ask your administrator for the secret.')}</p>
+                            </div>
+                        {:else}
+                            <p class="text-sm text-muted">{t('assistants.detail.notPublishedHint', 'Students cannot reach this assistant until you publish it.')}</p>
+                        {/if}
+                    </Card>
+
+                    <Card title={t('assistants.detail.configuration', 'Configuration')}>
+                        <dl>
+                            {@render fact(t('assistants.form.llm.label', 'Language Model (LLM)'), config.llm)}
+                            {@render fact(t('assistants.form.vision.label', 'Vision Capability'), config.capabilities?.vision ? t('assistants.form.vision.enabled', 'Enabled') : t('assistants.form.vision.disabled', 'Disabled'))}
+                            {@render fact('Image Generation', config.capabilities?.image_generation ? t('assistants.form.vision.enabled', 'Enabled') : t('assistants.form.vision.disabled', 'Disabled'))}
+                            {#if isKbBasedRag(config.rag_processor)}
+                                <div class="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-1.5 text-sm">
+                                    <dt class="text-muted">{$_('assistants.form.knowledgeBases.label', { default: 'Knowledge Bases' })}</dt>
+                                    <dd class="flex min-w-0 flex-wrap gap-1.5">
+                                        {#if loadingKnowledgeBases}
+                                            <span class="text-muted">{$_('assistants.form.knowledgeBases.loading', { default: 'Loading...' })}</span>
+                                        {:else if knowledgeBaseError}
+                                            <span class="text-danger">{$_('assistants.form.knowledgeBases.error', { default: 'Error loading KBs' })}</span>
+                                        {:else if selectedAssistantData.RAG_collections}
+                                            {#each selectedAssistantData.RAG_collections.split(',') as kbId}
+                                                {@const kb = accessibleKnowledgeBases.find(k => k.id === kbId)}
+                                                <Badge>{kb ? kb.name : `${kbId} (Not Found)`}</Badge>
+                                            {/each}
+                                        {:else}
+                                            <span class="text-muted">{$_('common.none', { default: 'None' })}</span>
+                                        {/if}
+                                    </dd>
+                                </div>
+                            {/if}
+                            {#if config.rag_processor === 'single_file_rag'}
+                                {@render fact($_('assistants.form.singleFile.selectedLabel', { default: 'Selected File' }), config.file_path)}
+                            {/if}
+                        </dl>
+                        <details class="mt-2 border-t border-line pt-3">
+                            <summary class="cursor-pointer text-sm font-semibold text-muted">{t('assistants.detail.advanced', 'Advanced')}</summary>
+                            <dl class="mt-2">
+                                {@render fact(t('assistants.form.connector.label', 'Connector'), config.connector)}
+                                {@render fact(t('assistants.form.promptProcessor.label', 'Prompt Processor'), config.prompt_processor)}
+                                {@render fact(t('assistants.form.ragProcessor.label', 'RAG Processor'), config.rag_processor?.replace(/_/g, ' ').replace(/\b\w/g, (/** @type {string} */ l) => l.toUpperCase()))}
+                                {#if config.rag_processor && !['no_rag', 'single_file_rag', 'rubric_rag'].includes(config.rag_processor)}
+                                    {@render fact($_('assistants.form.ragTopK.label', { default: 'RAG Top K' }), String(selectedAssistantData.RAG_Top_k ?? 3))}
+                                {/if}
+                            </dl>
+                        </details>
+                    </Card>
+
+                    <p class="px-1 text-xs text-muted tabular-nums">
+                        {t('assistants.detail.created', 'Created:')} {formatDateForTable(selectedAssistantData.created_at)} · {t('assistants.detail.updated', 'Updated:')} {formatDateForTable(selectedAssistantData.updated_at)} · ID {selectedAssistantData.id}
                     </p>
                 </div>
-
-                {#if loadingShares}
-                    <div class="flex items-center justify-center py-8">
-                        <div class="text-gray-500">Loading shared users...</div>
-                    </div>
-                {:else if sharedUsers.length === 0}
-                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
-                        <p class="text-gray-600">
-                            {currentLocale ? $_('assistants.sharing.noShares', { default: 'This assistant is not shared with anyone yet.' }) : 'This assistant is not shared with anyone yet.'}
-                        </p>
-                    </div>
-                {:else}
-                    <div class="bg-white border border-gray-200 rounded-lg overflow-hidden mb-4">
-                        <div class="divide-y divide-gray-200">
-                            {#each sharedUsers as share (share.user_id)}
-                                <div class="px-4 py-3 flex items-center justify-between hover:bg-gray-50">
-                                    <div class="flex-1">
-                                        <div class="font-medium text-gray-900">{share.user_name}</div>
-                                        <div class="text-sm text-gray-500">{share.user_email}</div>
-                                    </div>
-                                    <div class="text-xs text-gray-400">
-                                        Shared by {share.shared_by_name}
-                                    </div>
-                                </div>
-                            {/each}
-                        </div>
-                    </div>
-                {/if}
-
-                <div class="mt-6">
-                    <button
-                        class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-                        onclick={() => showSharingModal = true}
-                    >
-                        {currentLocale ? $_('assistants.sharing.manageButton', { default: 'Manage Shared Users' }) : 'Manage Shared Users'}
-                    </button>
-                </div>
             </div>
-
-            <!-- Sharing Modal -->
+            {/key}
+        {:else if detailTab === 'configure'}
+            <AssistantForm
+                assistant={selectedAssistantData}
+                onFormSuccess={() => {
+                    // Refresh the assistant data after successful update with forceRefresh
+                    fetchAssistantDetail(selectedAssistantData.id, true);
+                    detailSubView = 'properties';
+                }}
+                onCancel={() => {
+                    detailSubView = 'properties';
+                }}
+            />
+        {:else if detailTab === 'test'}
+            {#if isOwner}
+                <Segmented
+                    label={t('assistants.detail.testTab', 'Test')}
+                    options={[{ id: 'chat', label: t('assistants.detail.chatTab', 'Chat') }, { id: 'tests', label: t('assistants.detail.testCasesTab', 'Test cases') }]}
+                    value={detailSubView}
+                    onchange={(id) => (detailSubView = /** @type {any} */ (id))}
+                    class="self-start"
+                />
+            {/if}
+            {#if detailSubView === 'tests'}
+                {#key selectedAssistantData.id + ':' + $page.url.searchParams.get('aacRequest')}
+                <AssistantTests assistantId={selectedAssistantData.id} onLaunchSkill={(skill) => launchAacSkill(skill)} />
+                {/key}
+            {:else if configError}
+                <Alert tone="danger" title={t('assistants.detail.configErrorTitle', 'Configuration Error:')}>{configError} - {t('assistants.chatDisabled', 'Chat functionality is disabled.')}</Alert>
+            {:else if userToken}
+                <span hidden data-aac-resource="assistant" data-aac-id={selectedAssistantData.id} data-aac-tab="chat"></span>
+                <Card padded={false} class="overflow-hidden">
+                    <ChatInterface userToken={userToken} assistantId={selectedAssistantData.id} initialModel={selectedAssistantData.llm} />
+                </Card>
+            {:else}
+                <p class="text-sm text-muted" role="status">{t('assistants.chatLoadingConfig', 'Loading chat configuration...')}</p>
+            {/if}
+        {:else if detailTab === 'share'}
+            <Card title={t('assistants.sharing.title', 'Shared Users')} padded={false} class="max-w-3xl">
+                {#snippet aside()}
+                    <Button onclick={() => showSharingModal = true}>{t('assistants.sharing.manageButton', 'Manage Shared Users')}</Button>
+                {/snippet}
+                <p class="px-5 pb-3 text-sm text-muted">{t('assistants.sharing.description', 'Manage who has access to this assistant')}</p>
+                {#if loadingShares}
+                    <p class="border-t border-line px-5 py-4 text-sm text-muted" role="status">Loading shared users...</p>
+                {:else if sharedUsers.length === 0}
+                    <p class="border-t border-line px-5 py-4 text-sm text-muted">{t('assistants.sharing.noShares', 'This assistant is not shared with anyone yet.')}</p>
+                {:else}
+                    <ul class="border-t border-line">
+                        {#each sharedUsers as share (share.user_id)}
+                            <li class="flex items-center justify-between gap-4 border-b border-line px-5 py-3 last:border-b-0">
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm font-semibold text-ink">{share.user_name}</div>
+                                    <div class="truncate text-sm text-muted">{share.user_email}</div>
+                                </div>
+                                <div class="shrink-0 text-xs text-muted">Shared by {share.shared_by_name}</div>
+                            </li>
+                        {/each}
+                    </ul>
+                {/if}
+            </Card>
             {#if showSharingModal}
-                <AssistantSharingModal 
+                <AssistantSharingModal
                     assistant={selectedAssistantData}
                     token={userToken}
                     onClose={handleSharingModalClose}
                     onSaved={handleSharingModalSaved}
                 />
             {/if}
-        {:else if detailSubView === 'chat'}
-            {#if configError}
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-                    <strong class="font-bold">{currentLocale ? $_('assistants.detail.configErrorTitle', { default: 'Configuration Error:' }) : 'Configuration Error:'}</strong>
-                    <span class="block sm:inline">{configError} - {currentLocale ? $_('assistants.chatDisabled') : 'Chat functionality is disabled.'}</span>
-                </div>
-            {:else if userToken}
-                <!-- Header for Chat View (Optional: can add title or keep it clean) -->
-                <div class="px-6 py-4 border-b border-gray-200">
-                     <h2 class="text-xl font-semibold text-gray-800">
-                        {currentLocale ? $_('assistants.detail.chatTitle', { default: 'Chat' }) : 'Chat'}
-                     </h2>
-                </div>
-                <span hidden data-aac-resource="assistant" data-aac-id={selectedAssistantData.id} data-aac-tab="chat"></span>
-                <ChatInterface 
-                    userToken={userToken} 
-                    assistantId={selectedAssistantData.id} 
-                    initialModel={selectedAssistantData.llm}
+        {:else if detailTab === 'activity'}
+            {#if canViewAnalytics && canSeeAnalysis}
+                <Segmented
+                    label={t('assistants.detail.activityTab', 'Activity')}
+                    options={[{ id: 'analytics', label: t('assistants.detail.conversationsTab', 'Conversations') }, { id: 'analysis', label: t('assistants.detail.analysisTab', 'Activity analysis') }]}
+                    value={detailSubView}
+                    onchange={(id) => (detailSubView = /** @type {any} */ (id))}
+                    class="self-start"
                 />
-            {:else}
-                <!-- Should not happen if configError is handled, but as fallback -->
-                <p>{currentLocale ? $_('assistants.chatLoadingConfig') : 'Loading chat configuration...'}</p>
             {/if}
-        {:else if detailSubView === 'analysis'}
-            <div data-aac-resource="assistant" data-aac-id={selectedAssistantData.id} data-aac-tab="analysis">
-                {#key selectedAssistantData.id}<ActivityAnalysis assistantId={selectedAssistantData.id} reportId={$page.url.searchParams.get('analysisReport') || ''} />{/key}
-            </div>
-        {:else if detailSubView === 'analytics'}
-            <!-- Analytics Tab Content -->
-            <div class="px-6 py-4">
+            {#if detailSubView === 'analysis'}
+                <div data-aac-resource="assistant" data-aac-id={selectedAssistantData.id} data-aac-tab="analysis">
+                    {#key selectedAssistantData.id}<ActivityAnalysis assistantId={selectedAssistantData.id} reportId={$page.url.searchParams.get('analysisReport') || ''} />{/key}
+                </div>
+            {:else}
                 {#key selectedAssistantData.id + ':' + $page.url.searchParams.get('aacRequest')}
                 <ChatAnalytics assistant={selectedAssistantData} />
                 {/key}
-            </div>
-        {:else if detailSubView === 'tests'}
-            <!-- Tests Tab -->
-            {#key selectedAssistantData.id + ':' + $page.url.searchParams.get('aacRequest')}
-            <AssistantTests
-                assistantId={selectedAssistantData.id}
-                onLaunchSkill={(skill) => launchAacSkill(skill)}
-            />
-            {/key}
-        {:else if detailSubView === 'aac' && activeAacSessionId}
-            <div class="p-6"><button onclick={() => showSession(activeAacSessionId)}>Open this conversation in AAC</button></div>
+            {/if}
         {/if}
     {/if}
-    </div> <!-- Closes Wrapper for Detail Content -->
-<!-- End of detail view content -->
-{:else if currentView === 'shared'}
-    <!-- Shared with Me View -->
-    <div class="mt-6">
-        <div class="bg-white shadow rounded-lg p-4 border border-gray-200">
-            <AssistantsList
-               showShared={true}
-               on:delete={handleDeleteRequest}
-               on:export={handleExportRequest}
-            />
-        </div>
-    </div>
-{:else if currentView === 'templates'}
-    <!-- Prompt Templates View - Embedded content only -->
-    <div class="mt-6">
-        <PromptTemplatesContent />
-    </div>
-{:else}
-    <!-- Fallback for when currentView is not list, create, detail, or shared (should not happen) -->
-    <p>{currentLocale ? $_('assistants.noAssistantData') : 'Assistant data not available.'}</p>
-{/if} 
-
+{/if}
+</div>
 
 <!-- Delete Confirmation Modal -->
 <ConfirmationModal
@@ -1626,7 +1238,3 @@
     onclose={() => { notification.isOpen = false; }}
 />
 
-<!-- Loading state for detail view -->
-{#if loadingDetail}
-    <p>{currentLocale ? $_('assistants.loadingDetail') : 'Loading assistant details...'}</p>
-{/if} 

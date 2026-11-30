@@ -336,7 +336,7 @@ test.describe.serial(
       await expect(
         page
           .locator("button")
-          .filter({ hasText: /^properties$/i })
+          .filter({ hasText: /^overview$/i })
           .first()
       ).toBeVisible({ timeout: 5_000 });
 
@@ -344,7 +344,7 @@ test.describe.serial(
       await expect(
         page
           .locator("button")
-          .filter({ hasText: /^edit$/i })
+          .filter({ hasText: /^configure$/i })
           .first()
       ).not.toBeVisible({ timeout: 3_000 });
       console.log("[acl_test] Edit tab is hidden for system admin (correct).");
@@ -362,7 +362,7 @@ test.describe.serial(
       await expect(
         page
           .locator("button")
-          .filter({ hasText: /^chat/i })
+          .filter({ hasText: /^test$/i })
           .first()
       ).toBeVisible({ timeout: 5_000 });
 
@@ -431,7 +431,7 @@ test.describe.serial(
       await expect(
         page
           .locator("button")
-          .filter({ hasText: /^properties$/i })
+          .filter({ hasText: /^overview$/i })
           .first()
       ).toBeVisible({ timeout: 5_000 });
 
@@ -439,7 +439,7 @@ test.describe.serial(
       await expect(
         page
           .locator("button")
-          .filter({ hasText: /^edit$/i })
+          .filter({ hasText: /^configure$/i })
           .first()
       ).toBeVisible({ timeout: 5_000 });
       console.log("[acl_test] Edit tab is visible for owner (correct).");
@@ -448,7 +448,7 @@ test.describe.serial(
       await expect(
         page
           .locator("button")
-          .filter({ hasText: /^chat/i })
+          .filter({ hasText: /^test$/i })
           .first()
       ).toBeVisible({ timeout: 5_000 });
 

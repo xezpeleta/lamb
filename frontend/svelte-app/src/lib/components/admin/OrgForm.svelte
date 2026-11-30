@@ -3,6 +3,7 @@
     import { _ } from '$lib/i18n';
     import { getApiUrl } from '$lib/config';
     import axios from 'axios';
+    import { Alert, Button, Dialog, Field, Spinner, inputClass } from '$lib/ui';
 
     /**
      * @typedef {Object} OrgConfig
@@ -268,216 +269,134 @@
     });
 </script>
 
-{#if isOpen}
-    <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
-        <div class="relative mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-md bg-white">
-            <div class="mt-3">
-                <h3 class="text-lg leading-6 font-medium text-gray-900 text-center">
-                    {localeLoaded ? $_('admin.organizations.create.title', { default: 'Create New Organization' }) : 'Create New Organization'}
-                </h3>
-                
-                {#if createOrgSuccess}
-                    <div class="mt-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
-                        <span class="block sm:inline">{localeLoaded ? $_('admin.organizations.create.success', { default: 'Organization created successfully!' }) : 'Organization created successfully!'}</span>
-                    </div>
+{#snippet actions()}
+    <Button onclick={closeModal} disabled={isCreatingOrg}>{localeLoaded ? $_('admin.organizations.create.cancel', { default: 'Cancel' }) : 'Cancel'}</Button>
+    <Button variant="primary" type="submit" form="create-org-form" disabled={isCreatingOrg}>
+        {#if isCreatingOrg}<Spinner />{/if}
+        {isCreatingOrg
+            ? (localeLoaded ? $_('admin.organizations.create.creating', { default: 'Creating...' }) : 'Creating...')
+            : (localeLoaded ? $_('admin.organizations.create.create', { default: 'Create Organization' }) : 'Create Organization')}
+    </Button>
+{/snippet}
+
+<Dialog
+    open={isOpen}
+    title={localeLoaded ? $_('admin.organizations.create.title', { default: 'Create New Organization' }) : 'Create New Organization'}
+    onclose={closeModal}
+    busy={isCreatingOrg}
+    size="lg"
+    id="create-org"
+    footer={createOrgSuccess ? undefined : actions}
+>
+    {#if createOrgSuccess}
+        <Alert tone="success">{localeLoaded ? $_('admin.organizations.create.success', { default: 'Organization created successfully!' }) : 'Organization created successfully!'}</Alert>
+    {:else}
+        <form id="create-org-form" class="flex flex-col gap-5" onsubmit={handleCreateOrganization}>
+            {#if createOrgError}<Alert tone="danger">{createOrgError}</Alert>{/if}
+
+            <Field id="org_name" label={localeLoaded ? $_('admin.organizations.create.name', { default: 'Name' }) : 'Name'} required>
+                <input type="text" id="org_name" name="org_name" class={inputClass} bind:value={newOrg.name} required />
+            </Field>
+
+            <Field
+                id="org_slug"
+                label={localeLoaded ? $_('admin.organizations.create.slug', { default: 'Slug' }) : 'Slug'}
+                help="URL-friendly identifier (lowercase, numbers, hyphens only)"
+                required
+            >
+                <input
+                    type="text"
+                    id="org_slug"
+                    name="org_slug"
+                    class="{inputClass} font-mono"
+                    bind:value={newOrg.slug}
+                    required
+                    pattern="[a-z0-9-]+"
+                    title="Only lowercase letters, numbers, and hyphens allowed"
+                />
+            </Field>
+
+            <Field
+                id="admin_user"
+                label="Organization Admin (optional)"
+                help="Pick a user from the system organization, or leave it empty and promote a member later from the organization's member list. System admins are not eligible: they stay in the system organization."
+            >
+                {#if isLoadingSystemUsers}
+                    <p class="flex items-center gap-2 text-sm text-muted" role="status"><Spinner />Loading system users...</p>
+                {:else if systemUsersError}
+                    <p class="text-sm text-danger" role="alert">{systemUsersError}</p>
                 {:else}
-                    <form class="mt-4" onsubmit={handleCreateOrganization}>
-                        {#if createOrgError}
-                            <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-                                <span class="block sm:inline">{createOrgError}</span>
-                            </div>
-                        {/if}
-                        
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                            <div class="text-left">
-                                <label for="org_slug" class="block text-gray-700 text-sm font-bold mb-2">
-                                    {localeLoaded ? $_('admin.organizations.create.slug', { default: 'Slug' }) : 'Slug'} *
-                                </label>
-                                <input 
-                                    type="text" 
-                                    id="org_slug" 
-                                    name="org_slug"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-                                    bind:value={newOrg.slug} 
-                                    required 
-                                    pattern="[a-z0-9-]+"
-                                    title="Only lowercase letters, numbers, and hyphens allowed"
-                                />
-                                <p class="text-gray-500 text-xs italic mt-1">
-                                    URL-friendly identifier (lowercase, numbers, hyphens only)
-                                </p>
-                            </div>
-                            
-                            <div class="text-left">
-                                <label for="org_name" class="block text-gray-700 text-sm font-bold mb-2">
-                                    {localeLoaded ? $_('admin.organizations.create.name', { default: 'Name' }) : 'Name'} *
-                                </label>
-                                <input 
-                                    type="text" 
-                                    id="org_name" 
-                                    name="org_name"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-                                    bind:value={newOrg.name} 
-                                    required 
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Admin User Selection (Optional) -->
-                        <div class="mb-4 text-left">
-                            <label for="admin_user" class="block text-gray-700 text-sm font-bold mb-2">
-                                Organization Admin
-                                <span class="text-gray-400 font-normal text-xs ml-1">(optional)</span>
-                            </label>
-                            {#if isLoadingSystemUsers}
-                                <div class="text-gray-500 text-sm">Loading system users...</div>
-                            {:else if systemUsersError}
-                                <div class="text-red-500 text-sm">{systemUsersError}</div>
-                            {:else}
-                                <select 
-                                    id="admin_user"
-                                    name="admin_user_id"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                    bind:value={newOrg.admin_user_id}
-                                >
-                                    <option value={null}>No admin (assign later)</option>
-                                    {#each systemOrgUsers.filter(user => user.role !== 'admin') as user}
-                                        <option value={user.id}>{user.name} ({user.email}) - {user.role}</option>
-                                    {/each}
-                                </select>
-                            {/if}
-                            <p class="text-gray-500 text-xs italic mt-1">
-                                Optionally select a user from the system organization to become admin.
-                                You can also create the organization without an admin and promote a member later from the organization's member list.
-                                <strong>Note:</strong> System admins are not eligible as they must remain in the system organization.
-                            </p>
-                        </div>
-
-                        <!-- Signup Configuration -->
-                        <div class="mb-4 text-left">
-                            <label for="signup_config_section" class="block text-gray-700 text-sm font-bold mb-2">
-                                Signup Configuration
-                            </label>
-                            <div id="signup_config_section" class="mb-3">
-                                <label class="flex items-center">
-                                    <input type="checkbox" name="signup_enabled" bind:checked={newOrg.signup_enabled} class="mr-2">
-                                    <span class="text-sm">Enable organization-specific signup</span>
-                                </label>
-                            </div>
-                            
-                            {#if newOrg.signup_enabled}
-                                <div>
-                                    <label for="signup_key" class="block text-gray-600 text-sm mb-1">Signup Key *</label>
-                                    <input 
-                                        type="text" 
-                                        id="signup_key"
-                                        name="signup_key"
-                                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-                                        bind:value={newOrg.signup_key} 
-                                        required={newOrg.signup_enabled}
-                                        pattern="[a-zA-Z0-9_-]+"
-                                        title="Only letters, numbers, hyphens, and underscores allowed"
-                                        minlength="8"
-                                        maxlength="64"
-                                    />
-                                    <p class="text-gray-500 text-xs italic mt-1">
-                                        Unique key for users to signup to this organization (8-64 characters)
-                                    </p>
-                                </div>
-                            {/if}
-                        </div>
-
-                        <!-- System Baseline Option -->
-                        <div class="mb-4 text-left">
-                            <label class="flex items-center">
-                                <input type="checkbox" name="use_system_baseline" bind:checked={newOrg.use_system_baseline} class="mr-2">
-                                <span class="text-sm">Copy system organization configuration as baseline</span>
-                            </label>
-                            <p class="text-gray-500 text-xs italic mt-1">
-                                Inherit providers and settings from the system organization
-                            </p>
-                        </div>
-
-                        <div class="mb-4 text-left">
-                            <label for="org_features" class="block text-gray-700 text-sm font-bold mb-2">
-                                {localeLoaded ? $_('admin.organizations.create.features', { default: 'Features' }) : 'Features'}
-                            </label>
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="flex items-center">
-                                    <input type="checkbox" bind:checked={newOrg.config.features.rag_enabled} class="mr-2">
-                                    <span class="text-sm">RAG Enabled</span>
-                                </label>
-                                <label class="flex items-center">
-                                    <input type="checkbox" bind:checked={newOrg.config.features.lti_publishing} class="mr-2">
-                                    <span class="text-sm">LTI Publishing</span>
-                                </label>
-                                <label class="flex items-center">
-                                    <input type="checkbox" bind:checked={newOrg.config.features.signup_enabled} class="mr-2">
-                                    <span class="text-sm">Signup Enabled</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div class="mb-4 text-left" style="display: none;">
-                            <label for="org_limits" class="block text-gray-700 text-sm font-bold mb-2">
-                                {localeLoaded ? $_('admin.organizations.create.limits', { default: 'Usage Limits' }) : 'Usage Limits'}
-                            </label>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div>
-                                    <label for="tokens_per_month" class="block text-gray-600 text-xs mb-1">Tokens/Month</label>
-                                    <input 
-                                        type="number" 
-                                        id="tokens_per_month"
-                                        class="shadow appearance-none border rounded w-full py-1 px-2 text-gray-700 text-sm leading-tight focus:outline-none focus:shadow-outline" 
-                                        bind:value={newOrg.config.limits.usage.tokens_per_month}
-                                        min="0"
-                                    />
-                                </div>
-                                <div>
-                                    <label for="max_assistants" class="block text-gray-600 text-xs mb-1">Max Assistants</label>
-                                    <input 
-                                        type="number" 
-                                        id="max_assistants"
-                                        class="shadow appearance-none border rounded w-full py-1 px-2 text-gray-700 text-sm leading-tight focus:outline-none focus:shadow-outline" 
-                                        bind:value={newOrg.config.limits.usage.max_assistants}
-                                        min="1"
-                                    />
-                                </div>
-                                <div>
-                                    <label for="storage_gb" class="block text-gray-600 text-xs mb-1">Storage (GB)</label>
-                                    <input 
-                                        type="number" 
-                                        id="storage_gb"
-                                        class="shadow appearance-none border rounded w-full py-1 px-2 text-gray-700 text-sm leading-tight focus:outline-none focus:shadow-outline" 
-                                        bind:value={newOrg.config.limits.usage.storage_gb}
-                                        min="0"
-                                        step="0.1"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="flex items-center justify-between">
-                            <button 
-                                type="button" 
-                                onclick={closeModal}
-                                class="bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-4 rounded focus:outline-none focus:shadow-outline" 
-                            >
-                                {localeLoaded ? $_('admin.organizations.create.cancel', { default: 'Cancel' }) : 'Cancel'}
-                            </button>
-                            <button 
-                                type="submit" 
-                                class="bg-brand text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline disabled:opacity-50"
-                                disabled={isCreatingOrg}
-                            >
-                                {isCreatingOrg 
-                                    ? (localeLoaded ? $_('admin.organizations.create.creating', { default: 'Creating...' }) : 'Creating...') 
-                                    : (localeLoaded ? $_('admin.organizations.create.create', { default: 'Create Organization' }) : 'Create Organization')}
-                            </button>
-                        </div>
-                    </form>
+                    <select id="admin_user" name="admin_user_id" class={inputClass} bind:value={newOrg.admin_user_id}>
+                        <option value={null}>No admin (assign later)</option>
+                        {#each systemOrgUsers.filter(user => user.role !== 'admin') as user}
+                            <option value={user.id}>{user.name} ({user.email}) - {user.role}</option>
+                        {/each}
+                    </select>
                 {/if}
+            </Field>
+
+            <fieldset class="flex flex-col gap-2">
+                <legend class="mb-1.5 text-sm font-semibold text-ink">Signup Configuration</legend>
+                <div id="signup_config_section">
+                    <label class="flex items-center gap-2 text-sm text-ink">
+                        <input type="checkbox" name="signup_enabled" bind:checked={newOrg.signup_enabled} class="rounded border-line text-accent focus:ring-accent" />
+                        <span>Enable organization-specific signup</span>
+                    </label>
+                </div>
+                {#if newOrg.signup_enabled}
+                    <Field id="signup_key" label="Signup Key" help="Unique key for users to signup to this organization (8-64 characters)" required>
+                        <input
+                            type="text"
+                            id="signup_key"
+                            name="signup_key"
+                            class="{inputClass} font-mono"
+                            bind:value={newOrg.signup_key}
+                            required={newOrg.signup_enabled}
+                            pattern="[a-zA-Z0-9_-]+"
+                            title="Only letters, numbers, hyphens, and underscores allowed"
+                            minlength="8"
+                            maxlength="64"
+                        />
+                    </Field>
+                {/if}
+            </fieldset>
+
+            <div class="flex flex-col gap-1">
+                <label class="flex items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" name="use_system_baseline" bind:checked={newOrg.use_system_baseline} class="rounded border-line text-accent focus:ring-accent" />
+                    <span>Copy system organization configuration as baseline</span>
+                </label>
+                <p class="text-xs text-muted">Inherit providers and settings from the system organization</p>
             </div>
-        </div>
-    </div>
-{/if}
+
+            <fieldset>
+                <legend class="mb-1.5 text-sm font-semibold text-ink">{localeLoaded ? $_('admin.organizations.create.features', { default: 'Features' }) : 'Features'}</legend>
+                <div class="flex flex-wrap gap-x-5 gap-y-2">
+                    <label class="flex items-center gap-2 text-sm text-ink">
+                        <input type="checkbox" bind:checked={newOrg.config.features.rag_enabled} class="rounded border-line text-accent focus:ring-accent" />
+                        <span>RAG Enabled</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-ink">
+                        <input type="checkbox" bind:checked={newOrg.config.features.lti_publishing} class="rounded border-line text-accent focus:ring-accent" />
+                        <span>LTI Publishing</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-ink">
+                        <input type="checkbox" bind:checked={newOrg.config.features.signup_enabled} class="rounded border-line text-accent focus:ring-accent" />
+                        <span>Signup Enabled</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <!-- Usage limits are not offered yet: the fields stay in the form, hidden, as before. -->
+            <fieldset hidden>
+                <legend>{localeLoaded ? $_('admin.organizations.create.limits', { default: 'Usage Limits' }) : 'Usage Limits'}</legend>
+                <label for="tokens_per_month">Tokens/Month</label>
+                <input type="number" id="tokens_per_month" bind:value={newOrg.config.limits.usage.tokens_per_month} min="0" />
+                <label for="max_assistants">Max Assistants</label>
+                <input type="number" id="max_assistants" bind:value={newOrg.config.limits.usage.max_assistants} min="1" />
+                <label for="storage_gb">Storage (GB)</label>
+                <input type="number" id="storage_gb" bind:value={newOrg.config.limits.usage.storage_gb} min="0" step="0.1" />
+            </fieldset>
+        </form>
+    {/if}
+</Dialog>

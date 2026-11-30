@@ -68,11 +68,11 @@ test.describe.serial("Login, Signup & Authentication", () => {
 
     // Wait for error message to appear
     await expect(
-      page.locator(".bg-red-100").first()
+      page.locator(".bg-danger-soft").first()
     ).toBeVisible({ timeout: 10_000 });
 
     // Verify error text is shown (backend returns "Invalid email or password" or similar)
-    const errorText = await page.locator(".bg-red-100").first().textContent();
+    const errorText = await page.locator(".bg-danger-soft").first().textContent();
     expect(errorText?.toLowerCase()).toMatch(/invalid|error|failed|denied/);
 
     // Verify we're still on the login page (not redirected)
@@ -195,10 +195,10 @@ test.describe.serial("Login, Signup & Authentication", () => {
 
     // Should show an error message (red banner)
     await expect(
-      page.locator(".bg-red-100").first()
+      page.locator(".bg-danger-soft").first()
     ).toBeVisible({ timeout: 10_000 });
 
-    const errorText = await page.locator(".bg-red-100").first().textContent();
+    const errorText = await page.locator(".bg-danger-soft").first().textContent();
     expect(errorText?.toLowerCase()).toMatch(/invalid|disabled|error|secret|key/);
 
     console.log(`[auth_test] Signup with invalid key correctly rejected: "${errorText?.trim()}"`);
@@ -239,10 +239,10 @@ test.describe.serial("Login, Signup & Authentication", () => {
 
     // Should show success message (green banner)
     await expect(
-      page.locator(".bg-green-100").first()
+      page.locator(".bg-accent-soft").first()
     ).toBeVisible({ timeout: 15_000 });
 
-    const successText = await page.locator(".bg-green-100").first().textContent();
+    const successText = await page.locator(".bg-accent-soft").first().textContent();
     expect(successText?.toLowerCase()).toMatch(/success|created|account/);
 
     // After success, the UI auto-switches back to login form
@@ -374,10 +374,10 @@ test.describe.serial("Login, Signup & Authentication", () => {
 
     // Should show success message
     await expect(
-      page.locator(".bg-green-100").first()
+      page.locator(".bg-accent-soft").first()
     ).toBeVisible({ timeout: 15_000 });
 
-    const successText = await page.locator(".bg-green-100").first().textContent();
+    const successText = await page.locator(".bg-accent-soft").first().textContent();
     expect(successText?.toLowerCase()).toMatch(/success|created|account/);
 
     console.log(`[auth_test] Org signup successful: "${successText?.trim()}"`);
