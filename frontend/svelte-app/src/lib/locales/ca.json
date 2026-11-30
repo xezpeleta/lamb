@@ -1075,6 +1075,10 @@
       }
     },
     "help": {
+      "summary": "Últimes novetats i informació sobre LAMB.",
+      "unread": "Nou",
+      "read": "Llegeix",
+      "seeMore": "Mostra’n més",
       "title": "Ajuda i Notícies",
       "subtitle": "Últimes novetats i informació",
       "loadingNews": "Carregant notícies...",

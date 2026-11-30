@@ -1082,6 +1082,10 @@
       }
     },
     "help": {
+      "summary": "LAMBi buruzko azken berriak eta informazioa.",
+      "unread": "Berria",
+      "read": "Irakurri",
+      "seeMore": "Ikusi gehiago",
       "title": "Laguntza eta Berriak",
       "subtitle": "Azken berriak eta informazioa",
       "loadingNews": "Berriak kargatzen...",

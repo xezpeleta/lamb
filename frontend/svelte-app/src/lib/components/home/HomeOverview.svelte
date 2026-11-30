@@ -1,7 +1,8 @@
 <script>
-	import { _ } from '$lib/i18n';
+	import { _, locale } from '$lib/i18n';
+	import { user } from '$lib/stores/userStore';
 	import { base } from '$app/paths';
-	import { Badge, Button, Card, Icon, PageHeader } from '$lib/ui';
+	import { Badge, Button, Card, Dialog, Icon, PageHeader } from '$lib/ui';
 
 	/**
 	 * The signed-in home page: what the teacher has, what was shared with them, and the news.
@@ -42,6 +43,42 @@
 		const role = profile?.organization?.role;
 		return role ? $_(`home.dashboard.orgRole.${role}`, { default: role.charAt(0).toUpperCase() + role.slice(1) }) : '';
 	});
+
+	// --- News: shown once in a dialog, and again only when its text changes ---
+	// What was seen is remembered in this browser, per account and language (the news is one
+	// file per language, and the server gives its text without a version).
+	/** @param {string} text */
+	function fingerprint(text) {
+		let hash = 5381;
+		for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+		return `${text.length}:${hash}`;
+	}
+	let newsKey = $derived(`lamb-news-seen:${$user.email || ''}:${$locale || 'en'}`);
+	let newsPrint = $derived(newsContent ? fingerprint(newsContent) : '');
+	let seenPrint = $state('');
+	$effect(() => {
+		try { seenPrint = localStorage.getItem(newsKey) || ''; } catch (_) { seenPrint = ''; }
+	});
+	let newsUnread = $derived(!!newsPrint && newsPrint !== seenPrint);
+	let newsOpen = $state(false);
+	let newsExpanded = $state(false);
+	/** Opened by itself for news not seen yet, once per visit to the page. */
+	let offered = false;
+	$effect(() => {
+		if (offered || isLoadingNews || !newsUnread) return;
+		offered = true;
+		newsExpanded = false;
+		newsOpen = true;
+	});
+	function readNews() {
+		newsExpanded = true;
+		newsOpen = true;
+	}
+	function closeNews() {
+		newsOpen = false;
+		seenPrint = newsPrint;
+		try { localStorage.setItem(newsKey, newsPrint); } catch (_) { /* a private window: it will be offered again */ }
+	}
 
 	function startLegatus() {
 		window.dispatchEvent(new Event('aac-new-conversation'));
@@ -145,10 +182,16 @@
 			</Card>
 
 			<Card title={$_('home.help.title', { default: 'Help & News' })}>
+				{#snippet aside()}
+					{#if newsUnread}<Badge tone="success">{$_('home.help.unread', { default: 'New' })}</Badge>{/if}
+				{/snippet}
 				{#if isLoadingNews}
 					<p class="text-sm text-muted" role="status">{$_('home.help.loadingNews', { default: 'Loading news...' })}</p>
 				{:else if newsContent}
-					<div class="prose prose-sm max-h-[28rem] max-w-none overflow-y-auto text-ink">{@html newsContent}</div>
+					<div class="flex flex-col items-start gap-3">
+						<p class="text-sm text-muted">{$_('home.help.summary', { default: 'Latest updates and information about LAMB.' })}</p>
+						<Button onclick={readNews}>{$_('home.help.read', { default: 'Read' })}</Button>
+					</div>
 				{:else}
 					<p class="text-sm text-muted">{$_('home.help.noNews', { default: 'No news to display.' })}</p>
 				{/if}
@@ -156,3 +199,14 @@
 		</div>
 	</div>
 </div>
+
+<Dialog open={newsOpen} title={$_('home.help.title', { default: 'Help & News' })} onclose={closeNews} size="lg" id="home-news">
+	<!-- The beginning only, until the reader asks for the rest -->
+	<div class="prose prose-sm max-w-none text-ink {newsExpanded ? '' : 'max-h-44 overflow-hidden'}" data-news-body>{@html newsContent}</div>
+	{#snippet footer()}
+		{#if !newsExpanded}
+			<Button onclick={() => (newsExpanded = true)}>{$_('home.help.seeMore', { default: 'See more' })}</Button>
+		{/if}
+		<Button variant="primary" onclick={closeNews}>{$_('help.close', { default: 'Close' })}</Button>
+	{/snippet}
+</Dialog>

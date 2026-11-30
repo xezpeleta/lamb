@@ -1072,6 +1072,10 @@
       }
     },
     "help": {
+      "summary": "Latest updates and information about LAMB.",
+      "unread": "New",
+      "read": "Read",
+      "seeMore": "See more",
       "title": "Help & News",
       "subtitle": "Latest updates and information",
       "loadingNews": "Loading news...",

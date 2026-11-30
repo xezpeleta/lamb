@@ -1086,6 +1086,10 @@
       }
     },
     "help": {
+      "summary": "Últimas novedades e información sobre LAMB.",
+      "unread": "Nuevo",
+      "read": "Leer",
+      "seeMore": "Ver más",
       "title": "Ayuda y Noticias",
       "subtitle": "Últimas novedades e información",
       "loadingNews": "Cargando noticias...",
